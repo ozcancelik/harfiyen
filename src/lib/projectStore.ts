@@ -14,6 +14,7 @@ import type { DecodingMethod, SpeechLang, Word } from "../engine";
 import { isMtLang, SPEECH_LANGS } from "../engine/languages";
 import { readCrop, type Crop } from "./crop";
 import { readFaces, type Faces } from "../faces";
+import { readTerms, type Term } from "./vocabulary";
 import { DEFAULT_JUMP_CUT, type JumpCut } from "./cuts";
 import { DEFAULT_MODEL, isModelId, type ModelId } from "../models";
 import { readSpeakers, type Speakers } from "./speakers";
@@ -66,6 +67,8 @@ export interface Project {
   jumpCut?: JumpCut;
   /** Where the faces of the video are; missing when they were never looked for. */
   faces?: Faces;
+  /** The words of this project the models do not know ("Özel kelimeler"); missing when there are none. */
+  terms?: Term[];
   media: MediaInfo | null;
   storage: MediaStorage;
 }
@@ -313,6 +316,7 @@ export function projectToFile(p: Project): string {
     ...(p.trim && { trim: p.trim }),
     ...(p.jumpCut && { jumpCut: p.jumpCut }),
     ...(p.faces && { faces: p.faces }),
+    ...(p.terms?.length && { terms: p.terms }),
     words: p.words.map((w) => ({
       text: w.text,
       start: r(w.start),
@@ -416,6 +420,7 @@ export function projectFromFile(text: string, defaults: CaptionSettings): Projec
     trim: readTrim(d.trim),
     jumpCut: readJumpCut(d.jumpCut),
     faces: readFaces(d.faces),
+    terms: readTerms(d.terms),
     media: media && typeof media.name === "string" && typeof media.size === "number" ? media : null,
     storage: "none",
   };

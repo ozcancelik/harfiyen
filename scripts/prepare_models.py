@@ -551,6 +551,7 @@ def prepare_whisper() -> None:
             "noTimestamps": gen["no_timestamps_token_id"],
             "noSpeech": added["<|nospeech|>"],
             "timestampBegin": added["<|0.00|>"],
+            "startOfPrev": added["<|startofprev|>"],
         },
         "suppress": gen["suppress_tokens"],
         "beginSuppress": gen["begin_suppress_tokens"],

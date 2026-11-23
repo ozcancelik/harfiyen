@@ -31,7 +31,7 @@ const MEDIA_TYPES: Record<string, string> = {
 };
 
 /** The app's fields the MCP carries through untouched. */
-export const PASSED = ["settings", "crop", "jumpCut", "peaks", "bands", "loudness", "createdAt", "id", "live", "elapsed", "stoppedAt", "media"] as const;
+export const PASSED = ["settings", "crop", "jumpCut", "peaks", "bands", "loudness", "createdAt", "id", "live", "elapsed", "stoppedAt", "media", "faces", "terms"] as const;
 
 const isModelId = (v: unknown): v is ModelId => typeof v === "string" && v in SPEECH_MODELS;
 const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
@@ -142,6 +142,8 @@ export function writeProject(t: Transcript, wave?: Waveform): string {
     ...(app.crop !== undefined && { crop: app.crop }),
     ...(t.range && { trim: t.range }),
     ...(app.jumpCut !== undefined && { jumpCut: app.jumpCut }),
+    ...(app.faces !== undefined && { faces: app.faces }),
+    ...(app.terms !== undefined && { terms: app.terms }),
     words: t.words.map((w) => ({
       text: w.text,
       start: r3(w.start),

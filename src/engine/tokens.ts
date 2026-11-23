@@ -13,6 +13,15 @@ export class SymbolTable {
   get(id: number): string {
     return this.syms[id] ?? "";
   }
+
+  /** Every piece and its id, special tokens ("<blk>", "<unk>") left out. */
+  pieces(): Map<string, number> {
+    const out = new Map<string, number>();
+    this.syms.forEach((s, id) => {
+      if (s && !/^<.*>$/.test(s)) out.set(s, id);
+    });
+    return out;
+  }
 }
 
 export interface Word {

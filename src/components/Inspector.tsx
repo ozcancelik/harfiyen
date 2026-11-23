@@ -18,6 +18,7 @@ import { SceneStudio } from "./SceneStudio";
 import { JumpCutSection, type JumpCutSummary } from "./JumpCutSection";
 import { SpeakersSection } from "./SpeakersSection";
 import { FacesSection } from "./FacesSection";
+import { WordsSection } from "./Vocabulary";
 import { TimingSection } from "./TimingSection";
 import { VideoLang } from "./VideoLang";
 import { Progress } from "./Indicators";
@@ -122,6 +123,7 @@ export function Inspector({
   onRestoreManualCuts,
   speakers,
   faces,
+  words,
   captionLang,
   tab: controlledTab,
   onTab,
@@ -208,6 +210,8 @@ export function Inspector({
   speakers: ComponentProps<typeof SpeakersSection>;
   /** Finding the faces of the video. */
   faces: ComponentProps<typeof FacesSection>;
+  /** The project's words the models do not know. */
+  words: ComponentProps<typeof WordsSection>;
   /** The language of the captions shown. */
   captionLang: string;
   tab?: InspectorTab;
@@ -364,6 +368,7 @@ export function Inspector({
                 </Hint>
               )}
             </Section>
+            <WordsSection {...words} />
             <TimingSection onShiftAll={onShiftAll} />
             <JumpCutSection
               value={jumpCut}

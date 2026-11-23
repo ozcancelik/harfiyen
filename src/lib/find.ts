@@ -73,8 +73,9 @@ function keepCapital(found: string, replacement: string, lang: string): string {
 /**
  * Replace the given hits (from findMatches on the same words) with
  * `replacement`. Words left untouched keep their timing; see replaceRange.
+ * `asWritten`: the replacement keeps its own capitals, even at a sentence's start.
  */
-export function replaceMatches(words: Word[], matches: Match[], replacement: string, lang = "tr"): Word[] {
+export function replaceMatches(words: Word[], matches: Match[], replacement: string, lang = "tr", asWritten = false): Word[] {
   if (!matches.length) return words;
   const text = words.map((w) => w.text).join(" ");
   const starts = offsets(words);
@@ -97,7 +98,7 @@ export function replaceMatches(words: Word[], matches: Match[], replacement: str
     let at = starts[first];
     let next = "";
     for (const m of g) {
-      next += text.slice(at, m.from) + keepCapital(text.slice(m.from, m.to), rep, lang);
+      next += text.slice(at, m.from) + (asWritten ? rep : keepCapital(text.slice(m.from, m.to), rep, lang));
       at = m.to;
     }
     next += text.slice(at, starts[last] + words[last].text.length);

@@ -1,4 +1,11 @@
 import { FINAL_BEAM, VAD_ENDPOINT, type DecodeOptions, type ModelConfig } from "./config";
+import { ContextGraph } from "./context";
+
+/**
+ * Beam size with hotwords: a narrower beam fills up with hypotheses in the middle of one, and loses words (four
+ * lost a whole clause of a news clip to a name; twelve kept it and got the name right).
+ */
+const HOTWORD_BEAM = 12;
 import { LodrFst } from "./lodr";
 import { createEncoder, Decoder, Joiner, RnnLm, type Encoder, type EncoderProvider, type Ort } from "./models";
 import { Recognizer } from "./recognizer";
@@ -90,6 +97,16 @@ export class Engine {
     return this.lm !== null;
   }
 
+  /** The last hotwords' graph, kept while the words stay the same (live jobs ask often). */
+  private context: { key: string; graph: ContextGraph | null } | null = null;
+
+  private contextFor(words: string[] | undefined, lang: string): ContextGraph | null {
+    if (!words?.length) return null;
+    const key = `${lang}\n${words.join("\n")}`;
+    if (this.context?.key !== key) this.context = { key, graph: ContextGraph.build(words, this.syms.pieces(), lang) };
+    return this.context.graph;
+  }
+
   /**
    * One recognizer at a time: they share the encoders, their state buffers
    * and the VAD. `live` needs text while the speaker talks: the streaming
@@ -100,15 +117,18 @@ export class Engine {
     const cfg = pass.config;
     const isFinal = pass === this.final;
     let search: Search;
-    if (opts.method === "greedy") {
+    const context = this.contextFor(opts.hotwords, opts.lang ?? "tr");
+    // Hotwords need more than one hypothesis: the fast method searches like the balanced one when there are some.
+    if (opts.method === "greedy" && !context) {
       search = new GreedySearch(cfg, this.decoder, this.joiner);
     } else {
       const lm =
         opts.method === "beam-lm" && this.lm
           ? { lm: this.lm, lodr: this.lodr, scale: opts.lmScale, lodrScale: opts.lodrScale }
           : null;
-      const beam = isFinal ? Math.max(FINAL_BEAM, opts.maxActivePaths) : opts.maxActivePaths;
-      search = new ModifiedBeamSearch(cfg, this.decoder, this.joiner, beam, lm);
+      const paths = context ? Math.max(HOTWORD_BEAM, opts.maxActivePaths) : opts.maxActivePaths;
+      const beam = isFinal ? Math.max(FINAL_BEAM, paths) : paths;
+      search = new ModifiedBeamSearch(cfg, this.decoder, this.joiner, beam, lm, context);
     }
     pass.encoder.reset();
     const maxSegment = VAD_ENDPOINT.maxSegment[isFinal ? "final" : "streaming"];

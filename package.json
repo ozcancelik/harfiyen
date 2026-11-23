@@ -23,6 +23,7 @@
     "test:speakers": "tsx tests/speakers.node.ts",
     "test:diarize": "tsx tests/diarize.node.ts",
     "test:faces": "tsx tests/faces.node.ts",
+    "test:words": "tsx tests/vocabulary.node.ts",
     "eval:numbers": "tsx tests/numbers-eval.node.ts"
   },
   "dependencies": {

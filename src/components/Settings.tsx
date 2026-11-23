@@ -3,23 +3,31 @@ import { About } from "./About";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { IconClose } from "./icons";
 import { ModelSettings } from "./ModelSettings";
+import { MyWordsSettings } from "./Vocabulary";
 import { IconButton } from "./ui";
 import { T } from "../i18n";
 
 // The settings window: sections on the left, the chosen one on the right.
 // It stays mounted while closed, so a model download keeps going.
 
-type SectionId = "models" | "appearance" | "about";
+export type SettingsSection = "models" | "appearance" | "words" | "about";
+type SectionId = SettingsSection;
 
 const SECTIONS: { id: SectionId; label: string }[] = [
   { id: "models", label: T.settings.models },
   { id: "appearance", label: T.settings.appearance },
+  { id: "words", label: T.settings.words },
   { id: "about", label: T.settings.about },
 ];
 
-export function Settings({ open, onClose, busy }: { open: boolean; onClose: () => void; busy: boolean }) {
+/** `at`: the section to show when it opens; the last one shown otherwise. */
+export function Settings({ open, at, onClose, busy }: { open: boolean; at?: SettingsSection; onClose: () => void; busy: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [section, setSection] = useState<SectionId>("models");
+
+  useEffect(() => {
+    if (open && at) setSection(at);
+  }, [open, at]);
 
   useEffect(() => {
     const d = dialog.current;
@@ -31,6 +39,7 @@ export function Settings({ open, onClose, busy }: { open: boolean; onClose: () =
   const content: Record<SectionId, ReactNode> = {
     models: <ModelSettings active={open} />,
     appearance: <AppearanceSettings busy={busy} />,
+    words: <MyWordsSettings />,
     about: <About />,
   };
 

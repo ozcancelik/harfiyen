@@ -158,6 +158,8 @@ import { translationLang, useTranslator } from "./lib/useTranslator";
 import { useSpeakers } from "./lib/useSpeakers";
 import { facesProgress, useFaces } from "./lib/useFaces";
 import type { Faces } from "./faces";
+import { countFixes, fixWords, hotwords, joinTerms, myTerms, useMyTerms, type Term } from "./lib/vocabulary";
+import type { SettingsSection } from "./components/Settings";
 import { facesOnFrame } from "./faces/avoid";
 import { canFollow, followPath, matchSpeakers, placementAt, talkByMouth } from "./faces/reframe";
 import {
@@ -322,6 +324,8 @@ export function App() {
   );
   const [notice, setNotice] = useState<string | null>(null);
   const [settingsOpen, setSettingsOpen] = useState(false);
+  /** The section Settings opens at; undefined: where it was left. */
+  const [settingsAt, setSettingsAt] = useState<SettingsSection>();
   const [offline, setOffline] = useState(
     () => typeof navigator !== "undefined" && navigator.onLine === false,
   );
@@ -350,6 +354,16 @@ export function App() {
   const [crop, setCrop] = useState<Crop | null>(null);
   /** Where the faces of the video are, once found; belongs to the project. */
   const [faces, setFaces] = useState<Faces | null>(null);
+  /** The project's words the models do not know ("Özel kelimeler"); the user's own are added to them. */
+  const [terms, setTerms] = useState<Term[]>([]);
+  const mine = useMyTerms();
+  const termsNow = useRef(terms);
+  termsNow.current = terms;
+  /** `o` with the words to expect: the project's (`project`, the open one's by default) and the user's own. */
+  const withWords = useCallback((o: DecodeOptions, project: Term[] = termsNow.current): DecodeOptions => {
+    const words = hotwords(joinTerms(project, myTerms(), o.lang ?? "tr"));
+    return words.length ? { ...o, hotwords: words } : o;
+  }, []);
   /** The faces found are marked with boxes on the player (to check them; off unless asked). */
   const [showFaces, setShowFaces] = useState(false);
   /** The part of the file used: transcribed, played and exported; null for all of it. Belongs to the project too. */
@@ -536,7 +550,7 @@ export function App() {
     rename,
     importFile,
     exportText,
-  } = useProjects(job, settings, crop, trim, jumpCut, faces);
+  } = useProjects(job, settings, crop, trim, jumpCut, faces, terms);
   /** A saved project opened without its media (not stored, or not found). */
   const needsMedia =
     !!job && !job.file && !job.live && (!!current || !!job.imported);
@@ -629,6 +643,7 @@ export function App() {
         setSettings(p.settings);
         setCrop(p.crop ?? null);
         setFaces(p.faces ?? null);
+        setTerms(p.terms ?? []);
         setTrim(p.trim ?? null);
         setJumpCut(p.jumpCut ?? offJumpCut());
         setMethod(p.method);
@@ -636,7 +651,7 @@ export function App() {
         const jobId = load({
           file,
           model: p.model ?? DEFAULT_MODEL,
-          options: optionsFor(p.method, p.lang),
+          options: withWords(optionsFor(p.method, p.lang), p.terms),
           duration: p.duration,
           elapsed: p.elapsed,
           stoppedAt: p.stoppedAt,
@@ -654,7 +669,7 @@ export function App() {
         setNotice(T.app.projectFailed);
       }
     },
-    [openSaved, resetBurn, load, bind],
+    [openSaved, resetBurn, load, bind, withWords],
   );
   const importProject = useCallback(
     async (f: File) => {
@@ -733,6 +748,8 @@ export function App() {
       resetBurn();
       setCrop(null);
       setFaces(null);
+      // Words written in before any file was open are for this one; a project's stay with it.
+      if (current) setTerms([]);
       setTrim(null);
       setJumpCut(offJumpCut());
       // The language belongs to the file, not to the project before it.
@@ -789,6 +806,7 @@ export function App() {
     resetBurn();
     setCrop(null);
     setFaces(null);
+    setTerms([]);
     setTrim(null);
     setJumpCut(offJumpCut());
     setCustomText("");
@@ -836,7 +854,7 @@ export function App() {
     }
     punctuated.current.delete(job.id);
     resetBurn();
-    transcribe(optionsFor(method, videoLang), trim ?? undefined);
+    transcribe(withWords(optionsFor(method, videoLang)), trim ?? undefined);
   };
 
   // Deleting the open project moves on to the next most recent one.
@@ -1431,6 +1449,14 @@ export function App() {
     (list: Word[]) => writeNumbers(list, numberMode),
     [numberMode],
   );
+  /** The project's words and the user's own, for the open transcript's language. */
+  const transcriptLang = job?.options.lang ?? "tr";
+  const allTerms = useMemo(() => joinTerms(terms, mine, transcriptLang), [terms, mine, transcriptLang]);
+  /** `list` put right by the custom words: misheard forms, spelling, a name's apostrophe. */
+  const withTerms = useCallback(
+    (list: Word[]) => (allTerms.length ? fixWords(list, allTerms, transcriptLang) : list),
+    [allTerms, transcriptLang],
+  );
   // Punctuation and capitals, then numbers in digits, once per finished
   // transcript (one undo restores the plain text).
   const applyPunct = useCallback(async () => {
@@ -1450,14 +1476,16 @@ export function App() {
       history.current.push({ jobId: job.id, en: false, words: source });
       setCanUndo(true);
       setWords(
-        withDigits(
-          source.map((w, i) => ({ ...w, text: keep(w.text, written[i]) })),
+        withTerms(
+          withDigits(
+            source.map((w, i) => ({ ...w, text: keep(w.text, written[i]) })),
+          ),
         ),
       );
     } catch {
       // Shown in the status bar; the transcript stays as it was.
     }
-  }, [job, punctuate, setWords, withDigits]);
+  }, [job, punctuate, setWords, withDigits, withTerms]);
   // Numbers on their own: for Whisper, with punctuation off, or from the button.
   const applyNumbers = useCallback(() => {
     if (
@@ -1474,7 +1502,27 @@ export function App() {
     setCanUndo(true);
     setWords(next);
   }, [job, numberMode, setWords, withDigits]);
-  // Whisper punctuates by itself; numbers are written the chosen way for every model.
+  // The custom words on the open transcript (the "Metne uygula" button), one undo.
+  const applyTerms = useCallback(() => {
+    if (!job || job.status !== "done" || !job.words.length) return;
+    const next = withTerms(job.words);
+    if (next === job.words) return;
+    history.current.push({ jobId: job.id, en: false, words: job.words });
+    setCanUndo(true);
+    setWords(next);
+  }, [job, setWords, withTerms]);
+  /** How many words "Metne uygula" would change; null without a finished transcript. */
+  const termFixes = useMemo(
+    () =>
+      job && job.status === "done" && job.words.length && allTerms.length
+        ? countFixes(job.words, withTerms(job.words))
+        : job && job.status === "done" && job.words.length
+          ? 0
+          : null,
+    [job, allTerms, withTerms],
+  );
+  // Whisper punctuates by itself; numbers are written the chosen way for every model, and the custom words put
+  // right; all in one undo.
   useEffect(() => {
     if (
       job?.status !== "done" ||
@@ -1482,10 +1530,18 @@ export function App() {
       punctuated.current.has(job.id)
     )
       return;
-    if (autoPunct && !modelInfo(job.model).punctuates) void applyPunct();
+    if (autoPunct && !modelInfo(job.model).punctuates) {
+      void applyPunct();
+      return;
+    }
+    punctuated.current.add(job.id);
     // The number rules are Turkish.
-    else if (numberMode !== "keep" && (job.options.lang ?? "tr") === "tr")
-      applyNumbers();
+    const digits = numberMode !== "keep" && (job.options.lang ?? "tr") === "tr";
+    const next = withTerms(digits ? withDigits(job.words) : job.words);
+    if (next.every((w, i) => w === job.words[i]) && next.length === job.words.length) return;
+    history.current.push({ jobId: job.id, en: false, words: job.words });
+    setCanUndo(true);
+    setWords(next);
   }, [
     autoPunct,
     numberMode,
@@ -1495,7 +1551,9 @@ export function App() {
     job?.options.lang,
     job?.words.length,
     applyPunct,
-    applyNumbers,
+    withDigits,
+    withTerms,
+    setWords,
   ]);
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -1881,7 +1939,7 @@ export function App() {
     setJumpCut(offJumpCut());
     try {
       // The microphone goes through Seda, which knows only Turkish.
-      await startLive(optionsFor(method, "tr"));
+      await startLive(withWords(optionsFor(method, "tr")));
     } catch (e) {
       setNotice(e instanceof Error ? e.message : String(e));
     }
@@ -2036,7 +2094,15 @@ export function App() {
           />
         </div>
       </header>
-      <Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} busy={engineBusy} />
+      <Settings
+        open={settingsOpen}
+        at={settingsAt}
+        onClose={() => {
+          setSettingsOpen(false);
+          setSettingsAt(undefined);
+        }}
+        busy={engineBusy}
+      />
 
       <div className="grid min-h-0 grid-cols-[minmax(260px,340px)_minmax(0,1fr)_312px] max-[1100px]:grid-cols-[minmax(220px,280px)_minmax(0,1fr)_280px] max-[860px]:contents">
         <Pane side="left" label={T.shell.transcript}>
@@ -2484,6 +2550,18 @@ export function App() {
             onMerge: (from, into) =>
               speakers && commitSpeakers(mergeSpeakers(speakers, from, into)),
             onClear: () => commitSpeakers(undefined),
+          }}
+          words={{
+            terms,
+            onChange: setTerms,
+            lang: videoLang,
+            usesContext: modelInfo(model).engine !== "duyu",
+            fixes: termFixes,
+            onFix: applyTerms,
+            onOpenMine: () => {
+              setSettingsAt("words");
+              setSettingsOpen(true);
+            },
           }}
           faces={{
             faces,

@@ -47,7 +47,12 @@ export class WhisperTokenizer {
    * the alignment heads follow. From emguts/harfiyen.
    */
   encodeWord(word: string): number[] {
-    const s = Array.from(new TextEncoder().encode(` ${word}`), (b) => this.byteChar[b]).join("");
+    return this.encode(` ${word}`);
+  }
+
+  /** Tokens for `text` as it is (spaces included), by the same longest match as encodeWord. */
+  encode(text: string): number[] {
+    const s = Array.from(new TextEncoder().encode(text), (b) => this.byteChar[b]).join("");
     const out: number[] = [];
     let p = 0;
     while (p < s.length) {

@@ -21,6 +21,7 @@ import {
 import type { Crop } from "./crop";
 import type { JumpCut } from "./cuts";
 import type { Faces } from "../faces";
+import type { Term } from "./vocabulary";
 import type { Job, TimeRange } from "./useTranscriber";
 import { T } from "../i18n";
 
@@ -38,6 +39,7 @@ export function useProjects(
   trim: TimeRange | null,
   jumpCut: JumpCut | null,
   faces: Faces | null,
+  terms: Term[],
 ) {
   const [projects, setProjects] = useState<Project[]>([]);
   /** The project behind each job. */
@@ -125,6 +127,7 @@ export function useProjects(
       trim: trim ?? undefined,
       jumpCut: jumpCut ?? undefined,
       faces: faces ?? undefined,
+      terms: terms.length ? terms : undefined,
     });
     const project = p;
     const file = job.file;
@@ -138,7 +141,7 @@ export function useProjects(
         .catch(() => {});
     }, 400);
     return () => clearTimeout(timer);
-  }, [job, settings, crop, trim, jumpCut, faces, writeMedia, remember]);
+  }, [job, settings, crop, trim, jumpCut, faces, terms, writeMedia, remember]);
 
   /** A picked or dropped file came with a handle: keep it instead of a copy. */
   const noteHandle = useCallback((file: File, handle: FileSystemFileHandle) => {

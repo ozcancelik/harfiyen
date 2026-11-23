@@ -39,6 +39,8 @@ const MIN_TAIL = SAMPLE_RATE / 10;
 const SAMPLES_PER_TS = FRAME_SEC * SAMPLE_RATE;
 /** Forced text longer than this leaves too little of the decoder's 448 positions. */
 const MAX_FORCED_TOKENS = 400;
+/** Words to expect take at most this much of the decoder's 448 positions (openai-whisper allows 223). */
+const MAX_CONTEXT_TOKENS = 120;
 /**
  * After a loop the window moves at least this far; by the number of windows
  * in a row that looped. A third gives up on the window, as before, so a
@@ -110,6 +112,17 @@ export class WhisperEngine implements SpeechEngine {
     return this.model.provider;
   }
 
+  /** The words to expect as text said before ("Losomatirid, Harfiyen."), as many as fit. */
+  private contextTokens(words: string[]): number[] {
+    let out: number[] = [];
+    for (const w of words.map((w) => w.trim()).filter(Boolean)) {
+      const next = this.tok.encode(`${out.length ? "," : ""} ${w}`);
+      if (out.length + next.length + 1 > MAX_CONTEXT_TOKENS) break;
+      out = [...out, ...next];
+    }
+    return out.length ? [...out, ...this.tok.encode(".")] : [];
+  }
+
   /**
    * Times for known text in up to 30 s of 16 kHz audio starting `offset`
    * seconds into the file: the alignment heads' attention over the forced
@@ -141,6 +154,7 @@ export class WhisperEngine implements SpeechEngine {
 
   createRecognizer(opts?: DecodeOptions): SpeechStream {
     this.model.setLanguage(opts?.lang ?? "tr");
+    this.model.context = this.contextTokens(opts?.hotwords ?? []);
     this.vad.reset();
     return new WhisperRecognizer(this.model, this.tok, this.vad);
   }

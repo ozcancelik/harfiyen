@@ -26,6 +26,7 @@ export const tr = {
   settings: {
     models: "Modeller",
     appearance: "Görünüm",
+    words: "Sözlüğüm",
     about: "Hakkında",
   },
   appearance: {
@@ -516,6 +517,27 @@ export const tr = {
     doneHint:
       "Transkriptte her konuşmanın başında konuşanın adı yazar; adına tıklayıp o konuşmayı, satırın üstündeki kişi düğmesiyle tek satırı başkasına verebilirsin. Aynı kişi iki kez çıktıysa ⋯ ile birleştir. ⌘Z ile geri alınır. Videoda konuşanın adı için Altyazı sekmesindeki **Konuşanın adını göster**'i aç.",
     hint: "Kimin ne zaman konuştuğunu sesinden ayırır; altyazı ve metin dışa aktarımlarında konuşanın adı yazar. Kaç kişi konuştuğunu biliyorsan seçmen sonucu iyileştirir. İlk kullanımda yaklaşık 30 MB model indirilir.",
+  },
+  words: {
+    title: "Özel kelimeler",
+    word: "Kelime",
+    wordPlaceholder: "Kelime ya da isim, ör. Losomatirid",
+    heard: "Yanlış yazılışı",
+    heardPlaceholder: "Yanlış yazılışı (isteğe bağlı), ör. lo so ma tirit",
+    add: "Ekle",
+    editTip: "Değiştirmek için tıkla",
+    remove: "Çıkar",
+    removeLabel: (w: string) => `${w} kelimesini çıkar`,
+    hint: "Model yazıya dökerken bu kelimeleri bekler; bitince metindeki yanlış yazılışlar da düzeltilir.",
+    hintAfterOnly: "Bu model kelimeleri önceden bilemez; yazıya döküm bitince metindeki yanlış yazılışlar düzeltilir.",
+    mineUsed: (n: number) => `Sözlüğündeki ${n} kelime de kullanılır.`,
+    mineNone: "Her projede geçen kelimeleri Sözlüğüm'e ekleyebilirsin.",
+    openMine: "Sözlüğüm",
+    fix: (n: number) => `Metne uygula (${n} kelime)`,
+    noFixes: "Metinde düzeltilecek kelime yok",
+    mine: "Sözlüğüm",
+    mineHint:
+      "Her projede kullanılan kelimeler: kanalının adı, kendi adın, sık geçen markalar ve terimler. Yalnızca bir videoya özel olanları, o projenin Metin sekmesindeki Özel kelimeler'e ekle.",
   },
   faces: {
     title: "Yüzler",

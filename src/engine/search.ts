@@ -2,8 +2,10 @@
 //   online-transducer-greedy-search-decoder.cc
 //   online-transducer-modified-beam-search-decoder.cc
 //   online-rnn-lm.cc (shallow fusion) + lodr-fst.cc
+//   context-graph.cc (hotwords, see context.ts)
 
 import type { ModelConfig } from "./config";
+import type { ContextGraph, ContextState } from "./context";
 import type { LodrFst, LodrState } from "./lodr";
 import type { Decoder, Joiner, RnnLm } from "./models";
 
@@ -75,6 +77,9 @@ function topk(v: Float32Array, k: number): number[] {
   }
   return idx;
 }
+
+/** Encoder frames (40 ms) a hypothesis may stay in the middle of a hotword without a token. */
+const HOTWORD_HOLD = 10;
 
 function emptyContext(contextSize: number): number[] {
   const ys = new Array<number>(contextSize).fill(-1);
@@ -152,6 +157,8 @@ interface Hyp {
   dec: Float32Array | null;
   lm: LmNode | null;
   lodr: LodrState | null;
+  /** Where it is in the hotwords; its bonus is in logProb. */
+  ctx: ContextState;
 }
 
 export interface LanguageModel {
@@ -172,6 +179,7 @@ export class ModifiedBeamSearch implements Search {
     private joiner: Joiner,
     private maxActivePaths: number,
     private lm: LanguageModel | null = null,
+    private context: ContextGraph | null = null,
   ) {
     this.addHyp(this.hyps, this.blankHyp(emptyContext(cfg.contextSize), 0));
   }
@@ -187,6 +195,7 @@ export class ModifiedBeamSearch implements Search {
       dec: null,
       lm: null,
       lodr: null,
+      ctx: 0,
     };
   }
 
@@ -272,6 +281,7 @@ export class ModifiedBeamSearch implements Search {
         const token = k % V;
         const h: Hyp = { ...src };
         const prevLmLogProb = src.lmLogProb;
+        let bonus = 0;
         if (token !== 0 && token !== unkId) {
           h.ys = [...src.ys, token];
           h.key = src.key + "-" + token;
@@ -279,10 +289,21 @@ export class ModifiedBeamSearch implements Search {
           h.trailing = 0;
           h.dec = null;
           if (useLm) await this.scoreLm(h);
+          if (this.context) {
+            const c = this.context.step(src.ctx, token);
+            h.ctx = c.state;
+            bonus = c.score;
+          }
         } else {
           h.trailing = src.trailing + 1;
+          // Stuck in the middle of a hotword: its bonus would outweigh the words said meanwhile, which would be
+          // lost. It is given up.
+          if (this.context && h.ctx && h.trailing > HOTWORD_HOLD) {
+            bonus = this.context.finish(h.ctx);
+            h.ctx = 0;
+          }
         }
-        h.logProb = useLm ? logit[k] - prevLmLogProb : logit[k];
+        h.logProb = (useLm ? logit[k] - prevLmLogProb : logit[k]) + bonus;
         this.addHyp(next, h);
       }
       this.hyps = next;
@@ -290,11 +311,16 @@ export class ModifiedBeamSearch implements Search {
     this.frameOffset += numFrames;
   }
 
+  /** A hypothesis' log-prob, without the bonus of a hotword it has not finished. */
+  private settled(h: Hyp) {
+    return h.logProb + (this.context ? this.context.finish(h.ctx) : 0);
+  }
+
   private best(): Hyp {
     let best: Hyp | null = null;
     let bestScore = -Infinity;
     for (const h of this.hyps.values()) {
-      const s = (h.logProb + h.lmLogProb) / h.ys.length;
+      const s = (this.settled(h) + h.lmLogProb) / h.ys.length;
       if (best === null || s > bestScore) {
         best = h;
         bestScore = s;
@@ -317,7 +343,7 @@ export class ModifiedBeamSearch implements Search {
     const next = new Map<string, Hyp>();
     if (this.best().ys.length > ctx) {
       for (const h of this.hyps.values()) {
-        const nh = this.blankHyp(h.ys.slice(-ctx), h.logProb);
+        const nh = this.blankHyp(h.ys.slice(-ctx), this.settled(h));
         nh.dec = h.dec;
         this.addHyp(next, nh);
       }

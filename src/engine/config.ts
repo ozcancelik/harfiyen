@@ -51,6 +51,8 @@ export interface DecodeOptions {
   maxActivePaths: number;
   lmScale: number;
   lodrScale: number;
+  /** Words to expect ("Özel kelimeler"), as written: the transducers favour them, Whisper reads them first. */
+  hotwords?: string[];
 }
 
 /** Beam size of the final export, as sedalib's accurate mode. */

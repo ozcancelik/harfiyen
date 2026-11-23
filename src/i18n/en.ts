@@ -19,6 +19,7 @@ export const en: Messages = {
   settings: {
     models: "Models",
     appearance: "Appearance",
+    words: "My words",
     about: "About",
   },
   appearance: {
@@ -507,6 +508,27 @@ export const en: Messages = {
     doneHint:
       "Each turn in the transcript starts with the speaker's name; click the name to give that turn to someone else, or use the person button above a line to reassign just that line. If the same person shows up twice, merge them with ⋯. Undo with ⌘Z. To show the speaker's name in the video, turn on **Show the speaker's name** in the Captions tab.",
     hint: "Separates who speaks when by their voice; caption and text exports include the speaker's name. Choosing how many people speak, if you know, improves the result. About 30 MB of model downloads on first use.",
+  },
+  words: {
+    title: "Custom words",
+    word: "Word",
+    wordPlaceholder: "A word or name, e.g. Losomatirid",
+    heard: "Misheard as",
+    heardPlaceholder: "Misheard as (optional), e.g. low so ma tea rid",
+    add: "Add",
+    editTip: "Click to change",
+    remove: "Remove",
+    removeLabel: (w: string) => `Remove ${w}`,
+    hint: "The model expects these words as it transcribes; when it is done, misspellings in the text are fixed too.",
+    hintAfterOnly: "This model cannot be told the words beforehand; misspellings in the text are fixed once the transcript is done.",
+    mineUsed: (n: number) => `The ${n} words in your list are used too.`,
+    mineNone: "Words you use in every project can go in My words.",
+    openMine: "My words",
+    fix: (n: number) => `Apply to the text (${n} words)`,
+    noFixes: "Nothing in the text to fix",
+    mine: "My words",
+    mineHint:
+      "Words used in every project: your channel's name, your own, brands and terms that come up often. Words for one video only go in that project's Custom words, in the Text tab.",
   },
   faces: {
     title: "Faces",
