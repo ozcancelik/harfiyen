@@ -19,6 +19,20 @@ export interface JumpCut {
 
 export const DEFAULT_JUMP_CUT: JumpCut = { on: false, gap: 0.6, pad: 0.15, fillers: true };
 
+/** Jump cut settings read back from a project file; undefined when missing. Values that are not numbers are the defaults. */
+export function readJumpCut(x: unknown): JumpCut | undefined {
+  const j = x as Partial<JumpCut> | null;
+  if (!j || typeof j !== "object") return undefined;
+  const num = (v: unknown, d: number, max: number) =>
+    typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(max, v) : d;
+  return {
+    on: j.on === true,
+    gap: num(j.gap, DEFAULT_JUMP_CUT.gap, 5),
+    pad: num(j.pad, DEFAULT_JUMP_CUT.pad, 1),
+    fillers: j.fillers !== false,
+  };
+}
+
 const FILLER = /^(?:[ıiea]{2,}|[ıe]+m+|h+m+|m{2,}|u+h+|u+m+|e+r+m)$/;
 
 /** "Iıı", "eee…", "hmm": a sound, not a word. */

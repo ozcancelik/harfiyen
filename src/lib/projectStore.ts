@@ -15,7 +15,7 @@ import { isMtLang, SPEECH_LANGS } from "../engine/languages";
 import { readCrop, type Crop } from "./crop";
 import { readFaces, type Faces } from "../faces";
 import { readTerms, type Term } from "./vocabulary";
-import { DEFAULT_JUMP_CUT, type JumpCut } from "./cuts";
+import { readJumpCut, type JumpCut } from "./cuts";
 import { DEFAULT_MODEL, isModelId, type ModelId } from "../models";
 import { readSpeakers, type Speakers } from "./speakers";
 import type { Translation } from "./translation";
@@ -349,20 +349,6 @@ function readTrim(x: unknown): TimeRange | undefined {
   const r = x as Partial<TimeRange> | null;
   const ok = (v: unknown): v is number => typeof v === "number" && Number.isFinite(v) && v >= 0;
   return r && ok(r.start) && ok(r.end) && r.end > r.start ? { start: r.start, end: r.end } : undefined;
-}
-
-/** Jump cut settings read back from a project file; undefined when missing. Values that are not numbers are the defaults. */
-export function readJumpCut(x: unknown): JumpCut | undefined {
-  const j = x as Partial<JumpCut> | null;
-  if (!j || typeof j !== "object") return undefined;
-  const num = (v: unknown, d: number, max: number) =>
-    typeof v === "number" && Number.isFinite(v) && v >= 0 ? Math.min(max, v) : d;
-  return {
-    on: j.on === true,
-    gap: num(j.gap, DEFAULT_JUMP_CUT.gap, 5),
-    pad: num(j.pad, DEFAULT_JUMP_CUT.pad, 1),
-    fillers: j.fillers !== false,
-  };
 }
 
 /** Read a project file; throws a readable message when it is not one. */

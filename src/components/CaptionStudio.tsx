@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { captionStack, captionWeight, FONTS, fontById, isUserFont, loadCaptionFont, weightBounds, type FontId } from "../captions/fonts";
 import {
   ACCENT_COLORS,
@@ -104,6 +104,7 @@ export function CaptionStudio({
   onScene,
   speakerCount = 0,
   bleepCount = 0,
+  children,
 }: {
   settings: CaptionSettings;
   /** The project's ground, behind the style cards. */
@@ -118,6 +119,8 @@ export function CaptionStudio({
   speakerCount?: number;
   /** How many words are censored: the choice of how the captions show them comes with the first. */
   bleepCount?: number;
+  /** Shown first (the templates); disabled with the rest. */
+  children?: ReactNode;
 }) {
   const userFonts = useUserFonts();
   const fontFile = useRef<HTMLInputElement>(null);
@@ -161,6 +164,7 @@ export function CaptionStudio({
 
   return (
     <fieldset className={STUDIO} disabled={disabled}>
+      {children}
       {/* The Sahne tab decides what is written; here only a note when it is not captions. */}
       {(settings.kinetic?.on || settings.hidden) && (
         <Section title={T.captionStudio.captions}>

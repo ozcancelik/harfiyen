@@ -19,6 +19,7 @@ import { JumpCutSection, type JumpCutSummary } from "./JumpCutSection";
 import { SpeakersSection } from "./SpeakersSection";
 import { FacesSection } from "./FacesSection";
 import { WordsSection } from "./Vocabulary";
+import { TemplateSection } from "./Templates";
 import { TimingSection } from "./TimingSection";
 import { VideoLang } from "./VideoLang";
 import { Progress } from "./Indicators";
@@ -124,6 +125,7 @@ export function Inspector({
   speakers,
   faces,
   words,
+  templates,
   captionLang,
   tab: controlledTab,
   onTab,
@@ -212,6 +214,8 @@ export function Inspector({
   faces: ComponentProps<typeof FacesSection>;
   /** The project's words the models do not know. */
   words: ComponentProps<typeof WordsSection>;
+  /** The user's templates, at the top of the captions tab. */
+  templates: ComponentProps<typeof TemplateSection>;
   /** The language of the captions shown. */
   captionLang: string;
   tab?: InspectorTab;
@@ -312,7 +316,9 @@ export function Inspector({
             onScene={() => setTab("scene")}
             speakerCount={speakers.speakers?.names.length}
             bleepCount={bleepCount}
-          />
+          >
+            <TemplateSection {...templates} />
+          </CaptionStudio>
         ) : tab === "scene" ? (
           <SceneStudio
             settings={settings}

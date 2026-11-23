@@ -3,6 +3,7 @@ import { About } from "./About";
 import { AppearanceSettings } from "./AppearanceSettings";
 import { IconClose } from "./icons";
 import { ModelSettings } from "./ModelSettings";
+import { MyTemplatesSettings } from "./Templates";
 import { MyWordsSettings } from "./Vocabulary";
 import { IconButton } from "./ui";
 import { T } from "../i18n";
@@ -10,12 +11,13 @@ import { T } from "../i18n";
 // The settings window: sections on the left, the chosen one on the right.
 // It stays mounted while closed, so a model download keeps going.
 
-export type SettingsSection = "models" | "appearance" | "words" | "about";
+export type SettingsSection = "models" | "appearance" | "templates" | "words" | "about";
 type SectionId = SettingsSection;
 
 const SECTIONS: { id: SectionId; label: string }[] = [
   { id: "models", label: T.settings.models },
   { id: "appearance", label: T.settings.appearance },
+  { id: "templates", label: T.settings.templates },
   { id: "words", label: T.settings.words },
   { id: "about", label: T.settings.about },
 ];
@@ -39,6 +41,7 @@ export function Settings({ open, at, onClose, busy }: { open: boolean; at?: Sett
   const content: Record<SectionId, ReactNode> = {
     models: <ModelSettings active={open} />,
     appearance: <AppearanceSettings busy={busy} />,
+    templates: <MyTemplatesSettings />,
     words: <MyWordsSettings />,
     about: <About />,
   };
@@ -59,13 +62,13 @@ export function Settings({ open, at, onClose, busy }: { open: boolean; at?: Sett
         </IconButton>
       </div>
       <div className="grid min-h-0 flex-1 grid-cols-[168px_minmax(0,1fr)] max-[600px]:grid-cols-1 max-[600px]:grid-rows-[auto_minmax(0,1fr)]">
-        <nav className="flex flex-col gap-0.5 border-r border-line-soft p-2 max-[600px]:flex-row max-[600px]:border-r-0 max-[600px]:border-b">
+        <nav className="flex flex-col gap-0.5 border-r border-line-soft p-2 max-[600px]:flex-row max-[600px]:overflow-x-auto max-[600px]:border-r-0 max-[600px]:border-b">
           {SECTIONS.map((s) => (
             <button
               key={s.id}
               aria-current={s.id === section ? "page" : undefined}
               onClick={() => setSection(s.id)}
-              className={`rounded-ui-sm border-0 px-2.5 py-1.5 text-left text-[12.5px] transition-colors duration-120 ${
+              className={`flex-none rounded-ui-sm border-0 px-2.5 py-1.5 text-left text-[12.5px] whitespace-nowrap transition-colors duration-120 ${
                 s.id === section ? "bg-cini-wash text-fg" : "bg-transparent text-fg-2 hover:bg-raised hover:text-fg"
               }`}
             >

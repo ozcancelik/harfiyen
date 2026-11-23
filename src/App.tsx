@@ -109,6 +109,7 @@ import {
   hasActiveCuts,
   keptLength,
   keptParts,
+  readJumpCut,
   restoreAllCuts,
   toggleAllFillers,
   toggleAllGaps,
@@ -118,7 +119,17 @@ import {
   wordsThrough,
   type JumpCut,
 } from "./lib/cuts";
-import { readJumpCut } from "./lib/projectStore";
+import {
+  cropOf,
+  defaultTemplate,
+  frameOf,
+  lookOf,
+  pictureSize,
+  templateById,
+  withLook,
+  type Frame,
+  type Template,
+} from "./lib/templates";
 import {
   effectiveOutput,
   loadOutput,
@@ -270,6 +281,16 @@ function saveJumpCut({ gap, pad, fillers }: JumpCut) {
   }
 }
 
+/** The look a new project starts with: the default template's when there is one, else the one last chosen. */
+function newProjectSettings(): CaptionSettings {
+  const base = loadSettings();
+  const look = defaultTemplate()?.look;
+  return look ? withLook(base, look) : base;
+}
+
+/** The jump cut a new project starts with: the default template's when it has one, else off. */
+const newProjectJumpCut = (): JumpCut => defaultTemplate()?.jumpCut ?? offJumpCut();
+
 const forNewProject = (s: CaptionSettings): CaptionSettings => {
   const preset = presetById(s.preset).id;
   return s.voiceEmphasis ||
@@ -368,9 +389,59 @@ export function App() {
   const [method, setMethod] = useState<DecodingMethod>("beam-lm");
   /** The language spoken in the media, for the next transcription; a project brings its own. */
   const [videoLang, setVideoLang] = useState<SpeechLang>(DEFAULT_LANG);
-  const [settings, setSettings] = useState<CaptionSettings>(loadSettings);
+  const [settings, setSettings] = useState<CaptionSettings>(newProjectSettings);
   /** The part of the video shown and exported; belongs to the project, unlike the style. */
   const [crop, setCrop] = useState<Crop | null>(null);
+  /** The template last put on the open project (the default one, for a new project); null for none. */
+  const [templateId, setTemplateId] = useState<string | null>(() => defaultTemplate()?.id ?? null);
+  /** The project as it was before a template was put on it, for "Geri al"; null when there is nothing to undo. */
+  const [beforeTemplate, setBeforeTemplate] = useState<{
+    settings: CaptionSettings;
+    crop: Crop | null;
+    jumpCut: JumpCut;
+    templateId: string | null;
+  } | null>(null);
+  /**
+   * Bumped whenever a template's frame on its way should be dropped: another project opened, another
+   * template put on, or the template undone. Only the latest frame is placed.
+   */
+  const frameTurn = useRef(0);
+  /** The latest changeCrop (defined further down), for a frame that is worked out after the file is read. */
+  const changeCropRef = useRef<(c: Crop | null) => void>(() => {});
+  /** A template's frame, placed on `file` once its picture's size is read. */
+  const placeFrame = useCallback((frame: Frame | null, file: File) => {
+    const turn = frameTurn.current;
+    pictureSize(file)
+      .then((size) => {
+        if (frameTurn.current === turn) changeCropRef.current(cropOf(frame, size));
+      })
+      .catch(() => {
+        // Unreadable: no frame; the player reports the file's problem.
+      });
+  }, []);
+  /** Another project opens: nothing to undo, and a frame on its way is for the one before. Returns the default template. */
+  const beginProject = useCallback((fromTemplate: boolean): Template | null => {
+    frameTurn.current++;
+    setBeforeTemplate(null);
+    const t = fromTemplate ? defaultTemplate() : null;
+    setTemplateId(t?.id ?? null);
+    return t;
+  }, []);
+  /**
+   * A new project from a file or a recording. With nothing open, what was set up before it (from the
+   * default template, or by hand) is for it, as the words written in are; otherwise it starts from the default
+   * template. Returns the template whose frame it takes.
+   */
+  const startProject = useCallback((): Template | null => {
+    if (!job) {
+      frameTurn.current++;
+      return templateById(templateId);
+    }
+    const t = beginProject(true);
+    setSettings(newProjectSettings());
+    setJumpCut(newProjectJumpCut());
+    return t;
+  }, [job, templateId, beginProject]);
   /** Where the faces of the video are, once found; belongs to the project. */
   const [faces, setFaces] = useState<Faces | null>(null);
   /** The project's words the models do not know ("Özel kelimeler"); the user's own are added to them. */
@@ -392,7 +463,7 @@ export function App() {
   const [trimDraft, setTrimDraft] = useState<TimeRange | null>(null);
   const trimAtRef = useRef<(end: "start" | "end", t: number) => void>(() => {});
   /** Cutting out the quiet between words; belongs to the project, its lengths are remembered for the next. */
-  const [jumpCut, setJumpCut] = useState<JumpCut>(offJumpCut);
+  const [jumpCut, setJumpCut] = useState<JumpCut>(newProjectJumpCut);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const burner = useBurner();
@@ -653,6 +724,7 @@ export function App() {
             ? T.app.mediaChanged
             : null,
         );
+        beginProject(false);
         setSettings(p.settings);
         setCrop(p.crop ?? null);
         setFaces(p.faces ?? null);
@@ -682,7 +754,7 @@ export function App() {
         setNotice(T.app.projectFailed);
       }
     },
-    [openSaved, resetBurn, load, bind, withWords],
+    [openSaved, resetBurn, load, bind, withWords, beginProject],
   );
   const importProject = useCallback(
     async (f: File) => {
@@ -715,7 +787,12 @@ export function App() {
       const media = job?.file ? job : null;
       setNotice(null);
       setPendingHandle(null);
-      setSettings(loadSettings());
+      // The media stays, and with it its frame and jump cut; the look is a new project's (with nothing open,
+      // the one set up before it).
+      if (job) {
+        beginProject(true);
+        setSettings(newProjectSettings());
+      }
       resetBurn();
       const jobId = load({
         file: media?.file ?? null,
@@ -731,7 +808,7 @@ export function App() {
       });
       punctuated.current.add(jobId);
     },
-    [job, model, method, load, resetBurn],
+    [job, model, method, load, resetBurn, beginProject],
   );
   const openFile = useCallback(
     (f: File, handle?: FileSystemFileHandle) => {
@@ -757,20 +834,23 @@ export function App() {
         return;
       }
       setPendingHandle(null);
-      setSettings(loadSettings());
+      const template = startProject();
       resetBurn();
       setCrop(null);
+      // The template's frame, once the file's picture size is known.
+      if (template?.frame) placeFrame(template.frame, f);
       setFaces(null);
       // Words written in before any file was open are for this one; a project's stay with it.
       if (current) setTerms([]);
       setTrim(null);
-      setJumpCut(offJumpCut());
       // The language belongs to the file, not to the project before it.
       setVideoLang(DEFAULT_LANG);
       // Not transcribed yet: first the frame and the part to use, then "Yazıya dök".
       open(f, optionsFor(method, DEFAULT_LANG));
     },
     [
+      startProject,
+      placeFrame,
       open,
       method,
       resetBurn,
@@ -815,13 +895,15 @@ export function App() {
   const newProject = () => {
     setNotice(null);
     setPendingHandle(null);
-    setSettings(loadSettings());
+    // No file yet: the frame comes with the template when one is opened.
+    beginProject(true);
+    setSettings(newProjectSettings());
     resetBurn();
     setCrop(null);
     setFaces(null);
     setTerms([]);
     setTrim(null);
-    setJumpCut(offJumpCut());
+    setJumpCut(newProjectJumpCut());
     setCustomText("");
     setVideoLang(DEFAULT_LANG);
     clear();
@@ -1310,17 +1392,15 @@ export function App() {
         } else {
           setNotice(null);
           setPendingHandle(null);
-          setSettings(() => {
-            const clean = loadSettings();
-            return {
-              ...clean,
-              kinetic: { ...(clean.kinetic ?? DEFAULT_KINETIC), on: true },
-            };
-          });
+          const template = startProject();
+          setSettings((s) => ({
+            ...s,
+            kinetic: { ...(s.kinetic ?? DEFAULT_KINETIC), on: true },
+          }));
           setCrop(null);
+          if (template?.frame) placeFrame(template.frame, file);
           setFaces(null);
           setTrim(null);
-          setJumpCut(offJumpCut());
           setVideoLang(langChoice);
           const id = load({
             file,
@@ -1779,6 +1859,7 @@ export function App() {
     if (burner.state.status === "done" || burner.state.status === "error")
       burner.reset();
   };
+  changeCropRef.current = changeCrop;
 
   const changeJumpCut = (j: JumpCut) => {
     setJumpCut(j);
@@ -1830,6 +1911,29 @@ export function App() {
     saveSettings(s);
     if (burner.state.status === "done" || burner.state.status === "error")
       burner.reset();
+  };
+
+  /** Puts a template's parts on the open project; the parts it does not have stay. "Geri al" brings back the rest. */
+  const applyTemplate = (t: Template) => {
+    frameTurn.current++;
+    setBeforeTemplate({ settings, crop, jumpCut, templateId });
+    setTemplateId(t.id);
+    if (t.look) changeSettings(withLook(settings, t.look));
+    if (t.jumpCut) changeJumpCut(t.jumpCut);
+    // The frame is placed on the picture once its size is read; a recording has none to frame.
+    if (t.frame !== undefined && job?.file && !job.live) {
+      if (t.frame) placeFrame(t.frame, job.file);
+      else changeCrop(null);
+    }
+  };
+  const undoTemplate = () => {
+    if (!beforeTemplate) return;
+    frameTurn.current++;
+    changeSettings(beforeTemplate.settings);
+    changeJumpCut(beforeTemplate.jumpCut);
+    changeCrop(beforeTemplate.crop);
+    setTemplateId(beforeTemplate.templateId);
+    setBeforeTemplate(null);
   };
 
   const title = current
@@ -1947,11 +2051,11 @@ export function App() {
     setNotice(null);
     resetBurn();
     if (micBlocked) return;
-    setSettings(loadSettings());
+    // A recording has no picture to frame.
+    startProject();
     setCrop(null);
     setFaces(null);
     setTrim(null);
-    setJumpCut(offJumpCut());
     try {
       // The microphone goes through Seda, which knows only Turkish.
       await startLive(withWords(optionsFor(method, "tr")));
@@ -2575,6 +2679,21 @@ export function App() {
             onFix: applyTerms,
             onOpenMine: () => {
               setSettingsAt("words");
+              setSettingsOpen(true);
+            },
+          }}
+          templates={{
+            current: templateId,
+            parts: { look: lookOf(settings), frame: frameOf(crop), jumpCut },
+            onApply: applyTemplate,
+            canUndo: !!beforeTemplate,
+            onUndo: undoTemplate,
+            onSaved: (id) => {
+              setTemplateId(id);
+              setBeforeTemplate(null);
+            },
+            onOpenMine: () => {
+              setSettingsAt("templates");
               setSettingsOpen(true);
             },
           }}

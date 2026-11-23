@@ -24,6 +24,7 @@
     "test:diarize": "tsx tests/diarize.node.ts",
     "test:faces": "tsx tests/faces.node.ts",
     "test:words": "tsx tests/vocabulary.node.ts",
+    "test:templates": "tsx tests/templates.node.ts",
     "eval:numbers": "tsx tests/numbers-eval.node.ts"
   },
   "dependencies": {
