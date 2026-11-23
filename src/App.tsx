@@ -225,6 +225,7 @@ const optionsFor = (
   lodrScale: -0.5,
 });
 
+/** The look a new project starts with: the one the user last chose (opening a project does not change it). */
 function loadSettings(): CaptionSettings {
   try {
     return forNewProject({
@@ -233,6 +234,15 @@ function loadSettings(): CaptionSettings {
     });
   } catch {
     return DEFAULT_SETTINGS;
+  }
+}
+
+/** Remembered only when the user changes something, so a reopened project's look stays with that project. */
+function saveSettings(s: CaptionSettings) {
+  try {
+    localStorage.setItem("harfiyen.captions", JSON.stringify(s));
+  } catch {
+    // Not remembered; still used for this project.
   }
 }
 
@@ -248,6 +258,15 @@ function offJumpCut(): JumpCut {
     };
   } catch {
     return DEFAULT_JUMP_CUT;
+  }
+}
+
+/** The lengths the user picked, for the next project; a reopened project's do not count. */
+function saveJumpCut({ gap, pad, fillers }: JumpCut) {
+  try {
+    localStorage.setItem("harfiyen.jumpCut", JSON.stringify({ gap, pad, fillers }));
+  } catch {
+    // Not remembered; still used for this project.
   }
 }
 
@@ -374,13 +393,6 @@ export function App() {
   const trimAtRef = useRef<(end: "start" | "end", t: number) => void>(() => {});
   /** Cutting out the quiet between words; belongs to the project, its lengths are remembered for the next. */
   const [jumpCut, setJumpCut] = useState<JumpCut>(offJumpCut);
-  useEffect(() => {
-    const { gap, pad, fillers } = jumpCut;
-    localStorage.setItem(
-      "harfiyen.jumpCut",
-      JSON.stringify({ gap, pad, fillers }),
-    );
-  }, [jumpCut]);
   const [dragging, setDragging] = useState(false);
   const picker = useRef<HTMLInputElement>(null);
   const burner = useBurner();
@@ -534,10 +546,15 @@ export function App() {
       return DEFAULT_VOICE;
     }
   });
-  useEffect(
-    () => localStorage.setItem("harfiyen.voice", JSON.stringify(voice)),
-    [voice],
-  );
+  /** The voice the user picks is remembered; one brought back with a project's dub is not. */
+  const changeVoice = (v: Voice) => {
+    setVoice(v);
+    try {
+      localStorage.setItem("harfiyen.voice", JSON.stringify(v));
+    } catch {
+      // Not remembered; still used now.
+    }
+  };
   const {
     projects: saved,
     current,
@@ -562,10 +579,6 @@ export function App() {
   // Jobs already punctuated or given digits (or opened from a project): not done again.
   const punctuated = useRef(new Set<number>());
 
-  useEffect(
-    () => localStorage.setItem("harfiyen.captions", JSON.stringify(settings)),
-    [settings],
-  );
   // Open the model right away when it is already in the cache.
   const initialModel = useRef(model);
   useEffect(() => {
@@ -702,7 +715,7 @@ export function App() {
       const media = job?.file ? job : null;
       setNotice(null);
       setPendingHandle(null);
-      setSettings(forNewProject);
+      setSettings(loadSettings());
       resetBurn();
       const jobId = load({
         file: media?.file ?? null,
@@ -744,7 +757,7 @@ export function App() {
         return;
       }
       setPendingHandle(null);
-      setSettings(forNewProject);
+      setSettings(loadSettings());
       resetBurn();
       setCrop(null);
       setFaces(null);
@@ -802,7 +815,7 @@ export function App() {
   const newProject = () => {
     setNotice(null);
     setPendingHandle(null);
-    setSettings(forNewProject);
+    setSettings(loadSettings());
     resetBurn();
     setCrop(null);
     setFaces(null);
@@ -1297,8 +1310,8 @@ export function App() {
         } else {
           setNotice(null);
           setPendingHandle(null);
-          setSettings((s) => {
-            const clean = forNewProject(s);
+          setSettings(() => {
+            const clean = loadSettings();
             return {
               ...clean,
               kinetic: { ...(clean.kinetic ?? DEFAULT_KINETIC), on: true },
@@ -1769,6 +1782,7 @@ export function App() {
 
   const changeJumpCut = (j: JumpCut) => {
     setJumpCut(j);
+    saveJumpCut(j);
     if (burner.state.status === "done" || burner.state.status === "error")
       burner.reset();
   };
@@ -1813,6 +1827,7 @@ export function App() {
 
   const changeSettings = (s: CaptionSettings) => {
     setSettings(s);
+    saveSettings(s);
     if (burner.state.status === "done" || burner.state.status === "error")
       burner.reset();
   };
@@ -1932,7 +1947,7 @@ export function App() {
     setNotice(null);
     resetBurn();
     if (micBlocked) return;
-    setSettings(forNewProject);
+    setSettings(loadSettings());
     setCrop(null);
     setFaces(null);
     setTrim(null);
@@ -2511,7 +2526,7 @@ export function App() {
           onExtendTrim={longerTrim && (() => changeTrim(longerTrim))}
           dubName={`${voice.lang === "tr" ? name : `${name}.${voice.lang}`}${T.player.dubWavSuffix}`}
           voice={voice}
-          onVoice={setVoice}
+          onVoice={changeVoice}
           preview={dubber.preview}
           onListen={() =>
             dubber.listen(
