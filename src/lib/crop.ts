@@ -24,6 +24,8 @@ export interface Crop {
   /** Fit needs a fixed shape; a free frame always fills. */
   fit: Fit;
   backdrop: Backdrop;
+  /** The slice follows whoever speaks (faces/reframe.ts), once the faces are found; x and y are where it starts. */
+  follow?: boolean;
 }
 
 export interface Rect {
@@ -209,5 +211,6 @@ export function readCrop(x: unknown): Crop | null {
     h: c.h,
     fit: c.fit === "fit" ? "fit" : "fill",
     backdrop: c.backdrop === "black" ? "black" : "blur",
+    ...(c.follow === true && { follow: true }),
   };
 }

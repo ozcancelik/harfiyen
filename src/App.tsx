@@ -156,6 +156,10 @@ import {
 import { warmManifests } from "./lib/modelLibrary";
 import { translationLang, useTranslator } from "./lib/useTranslator";
 import { useSpeakers } from "./lib/useSpeakers";
+import { facesProgress, useFaces } from "./lib/useFaces";
+import type { Faces } from "./faces";
+import { facesOnFrame } from "./faces/avoid";
+import { canFollow, followPath, matchSpeakers, placementAt, talkByMouth } from "./faces/reframe";
 import {
   assign as assignSpeaker,
   labelWords,
@@ -344,6 +348,10 @@ export function App() {
   const [settings, setSettings] = useState<CaptionSettings>(loadSettings);
   /** The part of the video shown and exported; belongs to the project, unlike the style. */
   const [crop, setCrop] = useState<Crop | null>(null);
+  /** Where the faces of the video are, once found; belongs to the project. */
+  const [faces, setFaces] = useState<Faces | null>(null);
+  /** The faces found are marked with boxes on the player (to check them; off unless asked). */
+  const [showFaces, setShowFaces] = useState(false);
   /** The part of the file used: transcribed, played and exported; null for all of it. Belongs to the project too. */
   const [trim, setTrim] = useState<TimeRange | null>(null);
   /** Picking the trim on the timeline ("Kes"): the range as it is being picked, kept on "Tamam". */
@@ -402,6 +410,7 @@ export function App() {
   const dubber = useDubber();
   const translator = useTranslator();
   const speakerTool = useSpeakers();
+  const faceTool = useFaces();
   const stars = useStars("ozcancelik/harfiyen");
   const [inspectorTab, setInspectorTab] = useState<InspectorTab>("captions");
   const [customText, setCustomText] = useState("");
@@ -527,7 +536,7 @@ export function App() {
     rename,
     importFile,
     exportText,
-  } = useProjects(job, settings, crop, trim, jumpCut);
+  } = useProjects(job, settings, crop, trim, jumpCut, faces);
   /** A saved project opened without its media (not stored, or not found). */
   const needsMedia =
     !!job && !job.file && !job.live && (!!current || !!job.imported);
@@ -619,6 +628,7 @@ export function App() {
         );
         setSettings(p.settings);
         setCrop(p.crop ?? null);
+        setFaces(p.faces ?? null);
         setTrim(p.trim ?? null);
         setJumpCut(p.jumpCut ?? offJumpCut());
         setMethod(p.method);
@@ -722,6 +732,7 @@ export function App() {
       setSettings(forNewProject);
       resetBurn();
       setCrop(null);
+      setFaces(null);
       setTrim(null);
       setJumpCut(offJumpCut());
       // The language belongs to the file, not to the project before it.
@@ -777,6 +788,7 @@ export function App() {
     setSettings(forNewProject);
     resetBurn();
     setCrop(null);
+    setFaces(null);
     setTrim(null);
     setJumpCut(offJumpCut());
     setCustomText("");
@@ -1162,6 +1174,50 @@ export function App() {
   // Who speaks belongs to its job.
   const cancelSpeakers = speakerTool.cancel;
   useEffect(() => cancelSpeakers(), [job?.id, cancelSpeakers]);
+  /** Why the faces cannot be found now; null when they can. */
+  const facesUnavailable = !job?.file ? T.app.openMediaFirst : !player.isVideo ? T.faces.needsVideo : null;
+  /** The part in use reaches outside what was scanned. */
+  const facesStale =
+    !!faces &&
+    (trim
+      ? trim.start < faces.start - 0.05 || trim.end > faces.end + 0.3
+      : faces.start > 0.05 || (!!job?.duration && faces.end < job.duration - 0.3));
+  // Which face is whose voice, and the crop moving to whoever speaks.
+  const speakerMatch = useMemo(
+    () => (faces && speakers && speakers.names.length > 1 ? matchSpeakers(faces, speakers) : null),
+    [faces, speakers],
+  );
+  const followUnavailable = canFollow(crop) ? null : T.faces.followNeedsCrop;
+  const transcriptWords = job?.words;
+  // Without the speakers told apart, who speaks is told by their mouths, at the moments the transcript has speech.
+  const talks = useMemo(
+    () => (faces && crop?.follow && transcriptWords?.length ? talkByMouth(faces, transcriptWords) : null),
+    [faces, crop?.follow, transcriptWords],
+  );
+  const follow = useMemo(
+    () =>
+      faces && crop?.follow && canFollow(crop)
+        ? followPath(faces, crop, speakerMatch ? speakers! : null, speakerMatch?.face ?? null, talks)
+        : null,
+    // speakers only matters through speakerMatch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [faces, crop, speakerMatch, talks],
+  );
+  const followNote =
+    followUnavailable ??
+    (speakerMatch ? T.faces.followHint : transcriptWords?.length ? T.faces.followByMouth : T.faces.followNoWords);
+  /** Per face, the speaker it was guessed to be, or -1. */
+  const guessedSpeaker = faces
+    ? faces.tracks.map((_, f) => (speakerMatch ? speakerMatch.face.findIndex((x, s) => x === f && speakerMatch.guessed[s]) : -1))
+    : [];
+  const runFaces = () => {
+    if (!job?.file) return;
+    // The part in use, or all of it; the worker stops at the end of the file.
+    faceTool.scan(job.file, trim ?? { start: 0, end: job.duration ?? Number.MAX_SAFE_INTEGER }, (f) => changeFaces(f));
+  };
+  // A scan belongs to the file it was started on.
+  const cancelFaces = faceTool.cancel;
+  useEffect(() => cancelFaces(), [job?.id, cancelFaces]);
   /** `then` runs with the translation once it is made (not if it is cancelled or the job changes). */
   const translate = (
     then?: (t: Translation) => void,
@@ -1231,6 +1287,7 @@ export function App() {
             };
           });
           setCrop(null);
+          setFaces(null);
           setTrim(null);
           setJumpCut(offJumpCut());
           setVideoLang(langChoice);
@@ -1600,6 +1657,7 @@ export function App() {
       },
       crop: framed?.crop ?? null,
       fit: framed && !framed.crop ? framed.placement : null,
+      follow: framed?.crop ? follow : null,
       trim,
       cuts: cuts.length ? cuts : null,
       bleeps: bleeps.length ? bleeps : null,
@@ -1627,11 +1685,26 @@ export function App() {
       photo,
       photoVideo,
       `${exportName}${videoSuffix}`,
+      // The faces where they fall on the written frame, to keep the captions off.
+      faces
+        ? facesOnFrame(faces, follow && framed?.crop ? (t: number) => placementAt(follow, t) : (framed?.placement ?? null))
+        : null,
     );
+  };
+
+  /** New faces move the captions kept off them: an export made before is out of date. */
+  const changeFaces = (f: Faces | null) => {
+    setFaces(f);
+    if (burner.state.status === "done" || burner.state.status === "error")
+      burner.reset();
   };
 
   const changeCrop = (c: Crop | null) => {
     setCrop(c);
+    // Following the speaker needs the faces, with their mouths (scans from before had none): found now if not yet.
+    const scanning = faceTool.state.status === "running" || faceTool.state.status === "download";
+    const mouths = !!faces?.tracks.some((tr) => tr.boxes.some((b) => b.m !== undefined));
+    if (c?.follow && canFollow(c) && !scanning && !facesUnavailable && (!faces || !mouths || facesStale)) runFaces();
     if (burner.state.status === "done" || burner.state.status === "error")
       burner.reset();
   };
@@ -1803,6 +1876,7 @@ export function App() {
     if (micBlocked) return;
     setSettings(forNewProject);
     setCrop(null);
+    setFaces(null);
     setTrim(null);
     setJumpCut(offJumpCut());
     try {
@@ -2172,6 +2246,13 @@ export function App() {
             photo={photo}
             photoVideo={photoVideoUrl}
             size={outputSize}
+            faces={showFaces ? faces : null}
+            captionFaces={faces}
+            follow={follow}
+            status={
+              facesProgress(faceTool.state)?.label ??
+              (faceTool.state.status === "error" && crop?.follow ? `${T.faces.failed} ${faceTool.state.message}` : null)
+            }
             bands={job?.bands ?? EMPTY_BANDS}
             loudness={
               (!translated && (!dubTimed || ownFileIsDub) && job?.loudness) ||
@@ -2403,6 +2484,34 @@ export function App() {
             onMerge: (from, into) =>
               speakers && commitSpeakers(mergeSpeakers(speakers, from, into)),
             onClear: () => commitSpeakers(undefined),
+          }}
+          faces={{
+            faces,
+            state: faceTool.state,
+            unavailable: facesUnavailable,
+            stale: facesStale,
+            show: showFaces,
+            onShow: setShowFaces,
+            onRun: runFaces,
+            onCancel: faceTool.cancel,
+            onClear: () => changeFaces(null),
+            onRemove: (i) => faces && changeFaces({ ...faces, tracks: faces.tracks.filter((_, j) => j !== i) }),
+            speakers: speakers && speakers.names.length > 1 ? speakers.names : null,
+            guessed: guessedSpeaker,
+            onSpeaker: (i, speaker) =>
+              faces &&
+              changeFaces({
+                ...faces,
+                tracks: faces.tracks.map((tr, j) => {
+                  if (j !== i) return tr;
+                  const { speaker: _, ...rest } = tr;
+                  return speaker === undefined ? rest : { ...rest, speaker };
+                }),
+              }),
+            follow: !!crop?.follow,
+            followUnavailable,
+            followNote,
+            onFollow: (on) => crop && changeCrop({ ...crop, follow: on }),
           }}
           translationStale={translationStale}
           targetLang={targetLang}

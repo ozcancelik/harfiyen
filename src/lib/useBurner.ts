@@ -6,6 +6,7 @@ import type { LogoLayer } from "../render/logoLayer";
 import type { DubMix } from "../tts/dub";
 import type { Encode, FromRender, ToRender } from "../worker/render.worker";
 import { T, tellWorkerLocale } from "../i18n";
+import type { Faces } from "../faces";
 
 export type BurnState =
   | { status: "idle" }
@@ -126,6 +127,8 @@ export function useBurner() {
       /** The user's background video file when the background media is a video. */
       photoVideo: Blob | null,
       name: string,
+      /** The faces on the frame (faces/avoid.ts: facesOnFrame) to keep the captions off; null not to. */
+      faces: Faces | null = null,
     ) => {
       // The dialog must open straight from the click, before anything else waits.
       const handle = await pickFile(name);
@@ -148,6 +151,7 @@ export function useBurner() {
         loudness,
         lang,
         speakers,
+        faces,
         dub,
         logo: ownLogo,
         photo: ownPhoto,

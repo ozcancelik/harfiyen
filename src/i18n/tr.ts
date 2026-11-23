@@ -276,6 +276,8 @@ export const tr = {
     reset: "Sıfırla",
     resetTip: "Videonun tamamı, kırpmadan",
     done: "Bitti",
+    follow: "Konuşanı takip et",
+    followTip: "Kadraj konuşan kişinin yüzüne geçer; yüzler gerekirse kendiliğinden bulunur",
   },
   jumpCut: {
     title: "Metinden kurgu ve boşluklar",
@@ -515,6 +517,37 @@ export const tr = {
       "Transkriptte her konuşmanın başında konuşanın adı yazar; adına tıklayıp o konuşmayı, satırın üstündeki kişi düğmesiyle tek satırı başkasına verebilirsin. Aynı kişi iki kez çıktıysa ⋯ ile birleştir. ⌘Z ile geri alınır. Videoda konuşanın adı için Altyazı sekmesindeki **Konuşanın adını göster**'i aç.",
     hint: "Kimin ne zaman konuştuğunu sesinden ayırır; altyazı ve metin dışa aktarımlarında konuşanın adı yazar. Kaç kişi konuştuğunu biliyorsan seçmen sonucu iyileştirir. İlk kullanımda yaklaşık 30 MB model indirilir.",
   },
+  faces: {
+    title: "Yüzler",
+    run: "Yüzleri bul",
+    rerun: "Yeniden tara",
+    stop: "Durdur",
+    remove: "Kaldır",
+    failed: "Yüzler bulunamadı:",
+    downloading: (percent: number) => `Yüz modeli indiriliyor %${percent}`,
+    scanning: "Video taranıyor",
+    show: "Önizlemede kutuları göster",
+    face: (n: number) => `Yüz ${n}`,
+    inView: "Görüntüde kaldığı süre",
+    none: "Taranan bölümde yüz bulunamadı.",
+    hint: "Videodaki yüzleri bulur; altyazı yüzlerin üstüne düşmez. Kırpma ekranında Konuşanı takip et seçilince yüzler kendiliğinden bulunur ve kadraj konuşana geçer. Tarama bu cihazda yapılır; ilk kullanımda 230 kB'lık model iner.",
+    doneHint:
+      "Altyazı bu yüzlerin üstüne düşmez. Kadraj yanlış kişiye geçiyorsa o yüzü Konuşmuyor yap; gereksiz bir yüzü çöp kutusuyla çıkar.",
+    stale: "Seçili bölüm taranan kısmın dışına taşıyor; oradaki yüzler için yeniden tara.",
+    needsVideo: "Yüzler yalnızca videoda bulunur.",
+    who: (n: number) => `Yüz ${n} kim`,
+    auto: (name: string | null) => (name ? `${name} (tahmin)` : "Otomatik"),
+    notSpeaking: "Konuşmuyor",
+    removeFace: "Bu yüzü listeden çıkar",
+    removeFaceLabel: (n: number) => `Yüz ${n}'i çıkar`,
+    follow: "Kadraj konuşanı takip etsin",
+    followHint:
+      "Kırpılan kadraj konuşanın yüzüne geçer; aynı kişi konuşurken yüzü kayarsa yavaşça peşinden gider. Kimin hangi yüz olduğu ağız hareketinden tahmin edilir; yanlışsa yüzün yanındaki listeden düzelt.",
+    followByMouth:
+      "Konuşan, ağız hareketinden bulunuyor; kadraj ona geçer. Metin sekmesinde konuşmacıları ayırırsan daha da isabetli olur. Yanlış kişiye geçiyorsa o yüzü listede Konuşmuyor yap.",
+    followNoWords: "Transkript olmadığı için kadraj en büyük yüzü takip ediyor; yazıya dökünce konuşana geçer.",
+    followNeedsCrop: "Önce videoyu bir oranla kırp (örneğin 9:16, Doldur); kadraj bu kırpmayı yüzlere göre kaydırır.",
+  },
   timingEditor: {
     wholeLine: "Satırın tamamı",
     start: "Başlangıç",
@@ -575,6 +608,7 @@ export const tr = {
     asr: "Yazıya dökme",
     punctMt: "Noktalama ve çeviri",
     speakers: "Konuşmacılar",
+    faces: "Yüzler",
     tts: "Seslendirme",
     connectionLost: "Bağlantı kesildi. Yeniden indirince kaldığı yerden devam eder.",
     models: "Modeller",
@@ -629,6 +663,7 @@ export const tr = {
   packs: {
     punct: { name: "Noktalama", note: "Seda'nın dökümüne nokta, virgül, büyük harf ve kesme işareti ekler." },
     speakers: { name: "Konuşmacılar", note: "3D-Speaker CAM++; kayıtta kimin ne zaman konuştuğunu sesinden ayırır." },
+    faces: { name: "Yüzler", note: "YuNet; videodaki yüzleri bulur, her birini kare kare takip eder." },
     mtName: (from: string, to: string) =>
       from === "tr" && to === "en"
         ? "İngilizce çeviri"

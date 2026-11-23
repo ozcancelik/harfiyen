@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useRef, useState, type ReactNode } from "react";
 import { shownPicture, type CaptionSettings } from "../captions/style";
 import type { GroundPreview } from "../lib/groundPreview";
 import { removePhoto, setPhotoFile, usePhoto } from "../lib/photo";
@@ -98,6 +98,7 @@ export function SceneStudio({
   onCaptions,
   video = false,
   disabled,
+  children,
 }: {
   settings: CaptionSettings;
   /** The project's ground, behind the kinetic cards. */
@@ -108,6 +109,8 @@ export function SceneStudio({
   /** The project has a picture: the kinetic stage goes over it, not over an aura. */
   video?: boolean;
   disabled?: boolean;
+  /** More sections, after the scene's own (the faces of a video). */
+  children?: ReactNode;
 }) {
   const kinetic = settings.kinetic ?? DEFAULT_KINETIC;
   const mode = textModeOf(settings);
@@ -328,6 +331,7 @@ export function SceneStudio({
           </>
         )}
       </Section>
+      {children}
     </fieldset>
   );
 }

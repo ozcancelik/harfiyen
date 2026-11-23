@@ -17,6 +17,7 @@ import { DubPanel } from "./DubPanel";
 import { SceneStudio } from "./SceneStudio";
 import { JumpCutSection, type JumpCutSummary } from "./JumpCutSection";
 import { SpeakersSection } from "./SpeakersSection";
+import { FacesSection } from "./FacesSection";
 import { TimingSection } from "./TimingSection";
 import { VideoLang } from "./VideoLang";
 import { Progress } from "./Indicators";
@@ -120,6 +121,7 @@ export function Inspector({
   bleepCount,
   onRestoreManualCuts,
   speakers,
+  faces,
   captionLang,
   tab: controlledTab,
   onTab,
@@ -204,6 +206,8 @@ export function Inspector({
   onRestoreManualCuts?: () => void;
   /** Telling who speaks when. */
   speakers: ComponentProps<typeof SpeakersSection>;
+  /** Finding the faces of the video. */
+  faces: ComponentProps<typeof FacesSection>;
   /** The language of the captions shown. */
   captionLang: string;
   tab?: InspectorTab;
@@ -313,7 +317,9 @@ export function Inspector({
             onCaptions={() => setTab("captions")}
             video={!audioOnly}
             disabled={burning}
-          />
+          >
+            {!audioOnly && <FacesSection {...faces} />}
+          </SceneStudio>
         ) : tab === "dub" ? (
           <DubPanel
             state={dub}

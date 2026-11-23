@@ -9,6 +9,8 @@ import { speakerColor } from "../lib/speakers";
 import { loudWords } from "./emphasis";
 import { captionCss, captionStack, fontById, type CaptionFont } from "./fonts";
 import { presetById, type CaptionSettings, type Preset } from "./style";
+import type { Faces } from "../faces";
+import { placeAway, zonesDuring } from "../faces/avoid";
 
 export interface CaptionImage {
   source: OffscreenCanvas;
@@ -83,6 +85,8 @@ export class CaptionRenderer {
   private loud: Set<Word>;
   /** Per group, the speaker whose name goes above it (the first caption of their turn), or -1. */
   private tags: number[];
+  /** Per group kept off the faces, its top: decided once, so it never moves while it shows. */
+  private placed = new Map<Cue, number>();
 
   constructor(
     words: Word[],
@@ -95,6 +99,8 @@ export class CaptionRenderer {
     private lang: string = TRANSCRIPT_LANG,
     /** The speakers' names to show (the words carry `speaker`); null not to. One speaker needs no name. */
     private speakers: string[] | null = null,
+    /** The faces on this frame (faces/avoid.ts: facesOnFrame), to keep the captions off; null not to. */
+    private faces: Faces | null = null,
   ) {
     this.preset = presetById(s.preset);
     this.groups = buildCues(words, this.preset.grouping);
@@ -433,7 +439,8 @@ export class CaptionRenderer {
 
     // The caption stays where it would be without the name; the name goes above it.
     const margin = H > W ? 0.16 : 0.08; // keep clear of phone UI on vertical video
-    const y = s.position === "top" ? H * margin : s.position === "middle" ? (H - h) / 2 : H * (1 - margin) - h;
+    const y0 = s.position === "top" ? H * margin : s.position === "middle" ? (H - h) / 2 : H * (1 - margin) - h;
+    const y = this.awayFromFaces(g, y0, h, top, cw);
     return {
       source: this.canvas,
       key,
@@ -447,6 +454,26 @@ export class CaptionRenderer {
       frameW: W,
       frameH: H,
     };
+  }
+
+  /**
+   * The top of group `g`'s caption (`h` high, `cw` wide, the speaker's name `top` above it): `y0`, unless that
+   * covers a face while it shows; then as near as it can be without (faces/avoid.ts). Decided on its first frame.
+   */
+  private awayFromFaces(g: Cue, y0: number, h: number, top: number, cw: number): number {
+    const { faces, W, H } = this;
+    if (!faces) return y0;
+    const had = this.placed.get(g);
+    if (had !== undefined) return had;
+    const i = this.groups.indexOf(g);
+    const next = this.groups[i + 1];
+    const until = Math.min(g.end + 0.6, next ? next.start : Infinity);
+    const zones = zonesDuring(faces, g.start, until);
+    // The whole block, the name included, stays as far from the edges as the style's own places (phone UI).
+    const margin = H > W ? 0.16 : 0.08;
+    const y = placeAway(zones, W, H, (W - cw) / 2, (W + cw) / 2, h + top, y0 - top, H * margin, H * (1 - margin) - h - top) + top;
+    this.placed.set(g, y);
+    return y;
   }
 
   /** The speaker's name at about half the caption's size, with a dot in their colour. */

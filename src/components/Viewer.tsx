@@ -20,6 +20,10 @@ import { createCompositor, type Compositor, type PhotoFrame } from "../render/co
 import { backdropFor, KineticRenderer } from "../render/kinetic";
 import type { LogoLayer } from "../render/logoLayer";
 import { CropOverlay } from "./CropOverlay";
+import { FaceOverlay } from "./FaceOverlay";
+import type { Faces } from "../faces";
+import { facesOnFrame } from "../faces/avoid";
+import { placementAt, type Follow } from "../faces/reframe";
 import { IconCollapse, IconCrop, IconExpand, IconPause, IconPlay } from "./icons";
 import { RecDot } from "./Indicators";
 import { T } from "../i18n";
@@ -57,6 +61,10 @@ export function Viewer({
   photo = null,
   photoVideo = null,
   size = null,
+  faces = null,
+  captionFaces = null,
+  follow = null,
+  status = null,
 }: {
   /** Raw microphone levels while recording (updated in place). */
   liveLevels?: React.RefObject<AuraLevels | null>;
@@ -93,6 +101,14 @@ export function Viewer({
   photoVideo?: string | null;
   /** The size the video is written at, when known; the preview draws at it. */
   size?: { w: number; h: number } | null;
+  /** Faces to mark with boxes over the picture (only on the screen); null for none. */
+  faces?: Faces | null;
+  /** Faces to keep the captions off, once found; null for none. */
+  captionFaces?: Faces | null;
+  /** The crop moving to whoever speaks (faces/reframe.ts); null keeps it where it is. */
+  follow?: Follow | null;
+  /** Work going on for the picture (finding the faces), shown over it; null for none. */
+  status?: string | null;
 }) {
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -176,6 +192,9 @@ export function Viewer({
   );
   const view = framed && !framed.none ? framed : null;
   const placement = hasPicture ? (view?.placement ?? null) : null;
+  // A crop that follows the faces moves over time; not while it is being edited.
+  const moving = placement && follow && !draft ? follow : null;
+  const placeAt = useMemo(() => (moving ? (t: number) => placementAt(moving, t) : null), [moving]);
   // Captions and audio stages are laid out on the frame, as in the export: at the size it is written at,
   // so a small video made at 1080p shows its captions as sharp as they come out. Not while cropping
   // (the size follows the crop once it is kept), nor while that size is still of the last frame's shape.
@@ -245,15 +264,18 @@ export function Viewer({
     !!kineticSettings?.on &&
     (!stageSettings?.on || stageSettings.style !== kineticSettings.style);
   const useKinetic = !!stageSettings?.on;
+  // The faces where they fall on the frame, for the captions to keep off; only over the video's own picture.
+  const avoid = hasPicture ? captionFaces : null;
+  const frameFaces = useMemo(() => (avoid ? facesOnFrame(avoid, placeAt ?? placement) : null), [avoid, placeAt, placement]);
   const captions = useMemo(
     () =>
       // No caption while cropping: the frame is still being decided.
       words.length && !draft && !useKinetic
-        ? new CaptionRenderer(words, settings, frame.w, frame.h, settings.voiceEmphasis ? loudness : null, lang, speakers)
+        ? new CaptionRenderer(words, settings, frame.w, frame.h, settings.voiceEmphasis ? loudness : null, lang, speakers, frameFaces)
         : null,
     // fontTick: lay out again once the font file has loaded. Loudness only matters with voiceEmphasis.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [words, settings, frame, fontTick, settings.voiceEmphasis ? loudness : null, lang, speakers, !draft, useKinetic],
+    [words, settings, frame, fontTick, settings.voiceEmphasis ? loudness : null, lang, speakers, !draft, useKinetic, frameFaces],
   );
   const kinetic = useMemo(
     () =>
@@ -403,9 +425,11 @@ export function Viewer({
         ? kineticRef.current.frame(t, aura?.levels ?? levelsAt(bandsRef.current, t))
         : (captionsRef.current?.frame(t) ?? null);
       const bgKey = bgVideo && photoFrame ? `${bgVideo.currentTime}|${bgVideo.readyState}` : "";
+      // A following crop is where it is at this moment.
+      const place = placeAt && !aura && !photoFrame ? placeAt(t) : placement;
       const key = aura
         ? `${w}x${h}|${aura.time}|${aura.palette}|${aura.style}|${bandsRef.current.length}|${cap ? `${cap.key}|${cap.scale}` : ""}`
-        : `${w}x${h}|${t}|${el?.readyState}|${bgKey}|${cropKey}|${cap ? `${cap.key}|${cap.scale}` : ""}`;
+        : `${w}x${h}|${t}|${el?.readyState}|${bgKey}|${cropKey}|${place === placement ? "" : `${place!.src.x},${place!.src.y}`}|${cap ? `${cap.key}|${cap.scale}` : ""}`;
       const video = !aura && !photoFrame && isVideo && el ? (el as HTMLVideoElement) : null;
       const activeVideo = video ?? (photoFrame ? bgVideo : null);
       // While scrubbing, the element has no frame (readyState < 2) until the
@@ -414,6 +438,8 @@ export function Viewer({
       if (key !== last && !waiting) {
         last = key;
         compositor.resize(w, h);
+        // Always: once the crop stops following, the frame goes back to where the crop is.
+        compositor.setPlacement(place);
         compositor.render(aura ?? photoFrame ?? video, cap);
         if (activeVideo && activeVideo.readyState >= 2) drawn = true;
       }
@@ -421,7 +447,7 @@ export function Viewer({
     };
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
-  }, [compositor, el, isVideo, frame, live, liveLevels, placement, shownLogo, blurred, ground, photoPic, photo, bgVideo]);
+  }, [compositor, el, isVideo, frame, live, liveLevels, placement, placeAt, shownLogo, blurred, ground, photoPic, photo, bgVideo]);
 
   useEffect(() => {
     const on = () => setFullscreen(document.fullscreenElement === stage.current);
@@ -541,6 +567,14 @@ export function Viewer({
             onDoubleClick={toggleFullscreen}
             aria-label={player.playing ? T.viewer.pause : T.viewer.play}
           />
+          {faces && hasPicture && (
+            <FaceOverlay faces={faces} media={el} placement={placeAt ?? placement} rect={shownRect} />
+          )}
+          {status && !draft && (
+            <span className="pointer-events-none absolute top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-black/70 px-3 py-1 text-[12px] text-white tabular-nums backdrop-blur-md">
+              {status}
+            </span>
+          )}
           {draft && (
             <CropOverlay
               draft={draft}

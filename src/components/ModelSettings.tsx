@@ -28,6 +28,7 @@ const GROUPS: { title: string; kinds: PackKind[] }[] = [
   { title: T.modelSettings.asr, kinds: ["asr"] },
   { title: T.modelSettings.punctMt, kinds: ["punct", "mt"] },
   { title: T.modelSettings.speakers, kinds: ["speakers"] },
+  { title: T.modelSettings.faces, kinds: ["faces"] },
   { title: T.modelSettings.tts, kinds: ["tts"] },
 ];
 

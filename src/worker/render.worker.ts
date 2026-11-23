@@ -57,6 +57,8 @@ import type { LogoLayer } from "../render/logoLayer";
 import { DUB_RATE, dubAt, type DubMix } from "../tts/dub";
 import { clearRenders, openSink, type Sink } from "./sink";
 import { W } from "../i18n/worker";
+import type { Faces } from "../faces";
+import { placementAt, type Follow } from "../faces/reframe";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -76,6 +78,8 @@ export type ToRender =
       lang: string;
       /** The speakers' names to show over the captions; null not to. */
       speakers: string[] | null;
+      /** The faces on the frame (faces/avoid.ts: facesOnFrame) to keep the captions off; missing or null not to. */
+      faces?: Faces | null;
       dub: DubMix | null;
       /** The user's logo, a copy of the player's (transferred). */
       logo: LogoLayer | null;
@@ -117,6 +121,8 @@ export interface Encode {
   crop: { left: number; top: number; width: number; height: number } | null;
   /** The whole picture fitted into a frame of another shape (`size` is the frame); null fills the frame. */
   fit: Placement | null;
+  /** The crop moving to whoever speaks (faces/reframe.ts): then `crop` gives only the frame's size. Missing: still. */
+  follow?: Follow | null;
   /** The part of the file to write, in seconds; null for all of it. */
   trim: { start: number; end: number } | null;
   /** Stretches taken out of it (jump cut), sorted, in file seconds; null for none. */
@@ -290,9 +296,10 @@ async function textLayer(
   lang: string,
   speakers: string[] | null,
   picture: "video" | "blur" | null,
+  faces: Faces | null = null,
 ) {
   const k = settings.kinetic?.on ? { ...settings.kinetic, backdrop: backdropFor(settings.kinetic, picture) } : null;
-  if (!k) return { captions: new CaptionRenderer(words, settings, width, height, loudness, lang, speakers), kinetic: null };
+  if (!k) return { captions: new CaptionRenderer(words, settings, width, height, loudness, lang, speakers, faces), kinetic: null };
   await loadCaptionFont(k.font, self.fonts);
   return { captions: null, kinetic: new KineticRenderer(words, k, width, height, loudness, lang, speakers) };
 }
@@ -306,6 +313,7 @@ async function burn(
   loudness: Float32Array,
   lang: string,
   speakers: string[] | null,
+  faces: Faces | null,
   dub: DubMix | null,
   logo: LogoLayer | null,
   photo: ImageBitmap | null,
@@ -328,18 +336,20 @@ async function burn(
   // so the canvas uses the displayed size (or the crop's), or the chosen smaller one
   // (mediabunny rotates, crops and resizes the frames before process). Encoders want even dimensions.
   const { crop, fit } = encode;
+  // A crop that moves is drawn by the compositor from the whole picture, decoded at its own size.
+  const follow = encode.follow ?? null;
   const width = encode.size?.width ?? crop?.width ?? track.displayWidth & ~1;
   const height = encode.size?.height ?? crop?.height ?? track.displayHeight & ~1;
   // A fitted picture is decoded at the size it takes up in the frame.
   const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
-  const pictureW = fit ? even(fit.dst.w * width) : width;
-  const pictureH = fit ? even(fit.dst.h * height) : height;
+  const pictureW = fit ? even(fit.dst.w * width) : follow ? track.displayWidth & ~1 : width;
+  const pictureH = fit ? even(fit.dst.h * height) : follow ? track.displayHeight & ~1 : height;
   const canvas = new OffscreenCanvas(width, height);
   const compositor = await createCompositor(canvas);
   compositor.setPlacement(fit);
   compositor.setLogo(logo);
   const picture = shownPicture(settings, true);
-  const { captions, kinetic } = await textLayer(words, settings, width, height, loudness, lang, speakers, picture);
+  const { captions, kinetic } = await textLayer(words, settings, width, height, loudness, lang, speakers, picture, faces);
   compositor.setBlur(picture === "blur");
 
   const output = new Output({ format: new Mp4OutputFormat({ fastStart: sink.fastStart }), target: sink.target });
@@ -363,7 +373,7 @@ async function burn(
       bitrate: quality(encode),
       forceTranscode: true,
       allowRotationMetadata: false,
-      ...(crop && { crop }),
+      ...(crop && !follow && { crop }),
       hardwareAcceleration: acceleration(encode),
       width: pictureW,
       height: pictureH,
@@ -375,6 +385,7 @@ async function burn(
         if (kept && !isKept(at, kept)) return null;
         const frame = sample.toVideoFrame();
         try {
+          if (follow) compositor.setPlacement(placementAt(follow, at));
           compositor.render(frame, kinetic ? kinetic.frame(at, levelsAt(bands, at)) : captions!.frame(at));
         } finally {
           frame.close();
@@ -650,6 +661,7 @@ self.onmessage = (ev: MessageEvent<ToRender>) => {
         m.loudness,
         m.lang,
         m.speakers,
+        m.faces ?? null,
         m.dub,
         m.logo,
         m.photo,

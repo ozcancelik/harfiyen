@@ -184,6 +184,19 @@ export function CropOverlay({
             </button>
           </div>
         )}
+        {fixed && draft.fit === "fill" && !none && (
+          <div className={`${GROUP} pointer-events-auto`}>
+            <button
+              type="button"
+              className={CHIP}
+              aria-pressed={!!draft.follow}
+              title={T.crop.followTip}
+              onClick={() => onDraft({ ...draft, follow: !draft.follow })}
+            >
+              {T.crop.follow}
+            </button>
+          </div>
+        )}
         {fixed && draft.fit === "fit" && (
           <div className={`${GROUP} pointer-events-auto`} role="radiogroup" aria-label={T.crop.backdrop}>
             <button

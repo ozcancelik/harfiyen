@@ -22,6 +22,7 @@
     "test:cuts": "tsx tests/cuts.node.ts",
     "test:speakers": "tsx tests/speakers.node.ts",
     "test:diarize": "tsx tests/diarize.node.ts",
+    "test:faces": "tsx tests/faces.node.ts",
     "eval:numbers": "tsx tests/numbers-eval.node.ts"
   },
   "dependencies": {

@@ -21,6 +21,8 @@ export function packText(p: ModelPack): { name: string; note: string } {
       return T.packs.punct;
     case "speakers":
       return T.packs.speakers;
+    case "faces":
+      return T.packs.faces;
     case "mt": {
       const [from, to] = (p.pair ?? "tr-en").split("-");
       return { name: T.packs.mtName(from, to), note: T.packs.mtNote(p.dir, from, to) };

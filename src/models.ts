@@ -152,7 +152,7 @@ export const modelFileUrl = (m: ModelInfo, file: string) => `${MODELS_BASE}/${m.
 
 // ---- every downloadable model ----
 
-export type PackKind = "asr" | "punct" | "mt" | "tts" | "speakers";
+export type PackKind = "asr" | "punct" | "mt" | "tts" | "speakers" | "faces";
 
 /**
  * A set of files downloaded together: a speech model above, or one of the
@@ -190,6 +190,17 @@ export const SPEAKER_PACK: ModelPack = {
   dir: "3dspeaker-campplus",
   manifest: "model.json",
   files: ["campplus.onnx"],
+  gpuOnly: false,
+  needsF16: false,
+};
+
+/** YuNet (OpenCV Zoo, MIT): finds the faces in a picture. */
+export const FACE_PACK: ModelPack = {
+  id: "faces",
+  kind: "faces",
+  dir: "yunet-face",
+  manifest: "model.json",
+  files: ["yunet.onnx"],
   gpuOnly: false,
   needsF16: false,
 };
@@ -295,6 +306,7 @@ export const PACKS: ModelPack[] = [
   ),
   PUNCT_PACK,
   SPEAKER_PACK,
+  FACE_PACK,
   ...PAIRS.map((p) => MT_PACKS[p]),
   VOICE_PACKS.ema,
   VOICE_PACKS.mini,

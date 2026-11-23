@@ -13,6 +13,7 @@ import type { CaptionSettings } from "../captions/style";
 import type { DecodingMethod, SpeechLang, Word } from "../engine";
 import { isMtLang, SPEECH_LANGS } from "../engine/languages";
 import { readCrop, type Crop } from "./crop";
+import { readFaces, type Faces } from "../faces";
 import { DEFAULT_JUMP_CUT, type JumpCut } from "./cuts";
 import { DEFAULT_MODEL, isModelId, type ModelId } from "../models";
 import { readSpeakers, type Speakers } from "./speakers";
@@ -63,6 +64,8 @@ export interface Project {
   trim?: TimeRange;
   /** Cutting out the quiet between words; missing when it was never turned on. */
   jumpCut?: JumpCut;
+  /** Where the faces of the video are; missing when they were never looked for. */
+  faces?: Faces;
   media: MediaInfo | null;
   storage: MediaStorage;
 }
@@ -309,6 +312,7 @@ export function projectToFile(p: Project): string {
     ...(p.crop && { crop: p.crop }),
     ...(p.trim && { trim: p.trim }),
     ...(p.jumpCut && { jumpCut: p.jumpCut }),
+    ...(p.faces && { faces: p.faces }),
     words: p.words.map((w) => ({
       text: w.text,
       start: r(w.start),
@@ -411,6 +415,7 @@ export function projectFromFile(text: string, defaults: CaptionSettings): Projec
     crop: readCrop(d.crop) ?? undefined,
     trim: readTrim(d.trim),
     jumpCut: readJumpCut(d.jumpCut),
+    faces: readFaces(d.faces),
     media: media && typeof media.name === "string" && typeof media.size === "number" ? media : null,
     storage: "none",
   };

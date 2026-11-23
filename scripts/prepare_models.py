@@ -38,7 +38,7 @@ dubbing: EMA Lightning to public/models/ema-lightning/, Antalia Mini to public/m
 to public/models/ahenk-cep/ and Supertonic 3 (English and Turkish) to public/models/supertonic-3/,
 the translation models, Turkish -> English to public/models/opus-mt-tc-big-tr-en/ and English -> Turkish
 to public/models/opus-mt-tc-big-en-tr/, and the speaker model that tells voices apart to
-public/models/3dspeaker-campplus/.
+public/models/3dspeaker-campplus/, and the face detector to public/models/yunet-face/.
 
 Usage:  python scripts/prepare_models.py [--src DIR]
 """
@@ -705,6 +705,30 @@ def prepare_speakers() -> None:
     print(f"speakers: {p.stat().st_size / 1e6:.0f} MB")
 
 
+FACES_OUT = ROOT / "public" / "models" / "yunet-face"
+# YuNet from the OpenCV Zoo (MIT): finds faces in a 640x640 picture. Pinned to the 2023mar release file.
+FACES_URL = (
+    "https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx"
+)
+FACES_SHA256 = "8f2383e4dd3cfbb4553ea8718107fc0423210dc964f9f4280604804ed2552fa4"
+
+
+def prepare_faces() -> None:
+    """The face detector that blurring faces and keeping captions off them start from."""
+    FACES_OUT.mkdir(parents=True, exist_ok=True)
+    p = FACES_OUT / "yunet.onnx"
+    if not p.exists():
+        print("download", FACES_URL)
+        urllib.request.urlretrieve(FACES_URL, str(p) + ".part")
+        digest = hashlib.sha256(Path(str(p) + ".part").read_bytes()).hexdigest()
+        if digest != FACES_SHA256:
+            raise SystemExit(f"yunet.onnx: unexpected sha256 {digest}")
+        os.replace(str(p) + ".part", p)
+    m = {"name": "yunet-face", "license": "MIT", "input": [1, 3, 640, 640], "files": {"yunet.onnx": p.stat().st_size}}
+    (FACES_OUT / "model.json").write_text(json.dumps(m, ensure_ascii=False, indent=2))
+    print(f"faces: {p.stat().st_size / 1e3:.0f} kB")
+
+
 AHENK_URL = (
     "https://huggingface.co/ozgurguler/ahenk-cep-tr/resolve/345c4cbb934815fa96ffd0d5061fd913237544bc/onnx"
 )
@@ -948,6 +972,7 @@ def main() -> None:
     ap.add_argument("--supertonic-only", action="store_true", help="only (re)build Supertonic 3")
     ap.add_argument("--formatter-only", action="store_true", help="only (re)build seda-v0.2's formatter")
     ap.add_argument("--speakers-only", action="store_true", help="only download the speaker model")
+    ap.add_argument("--faces-only", action="store_true", help="only download the face model")
     args = ap.parse_args()
     duyu_cache = args.src.parent / "duyu-small"
     mihu_cache = args.src.parent / "turkish-stt-66m-v2"
@@ -979,6 +1004,9 @@ def main() -> None:
     if args.speakers_only:
         prepare_speakers()
         return
+    if args.faces_only:
+        prepare_faces()
+        return
     if args.formatter_only:
         args.src.mkdir(parents=True, exist_ok=True)
         download(args.src)
@@ -1007,6 +1035,7 @@ def main() -> None:
     prepare_supertonic(supertonic_cache)
     prepare_mts(args.src.parent)
     prepare_speakers()
+    prepare_faces()
 
 
 if __name__ == "__main__":
