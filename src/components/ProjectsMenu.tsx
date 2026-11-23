@@ -11,9 +11,10 @@ import {
   MenuNote,
   MenuTitle,
 } from "./Menu";
+import { locale, T } from "../i18n";
 
 const when = (t: number) =>
-  new Date(t).toLocaleString("tr-TR", {
+  new Date(t).toLocaleString(locale, {
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -23,7 +24,7 @@ const when = (t: number) =>
 function note(p: Project) {
   const parts = [(p.lang ?? "tr").toUpperCase(), when(p.updatedAt)];
   if (p.duration) parts.push(fmtDuration(p.duration));
-  if (p.storage === "none") parts.push("dosya yeniden seçilir");
+  if (p.storage === "none") parts.push(T.projects.reselectFile);
   return parts.join(" · ");
 }
 
@@ -81,15 +82,15 @@ export function ProjectList({
           >
             <span className="grid min-w-0 flex-1 gap-px text-[12.5px]">
               <span className="truncate text-fg">
-                “{projectTitle(p)}” silinsin mi?
+                {T.projects.confirmDelete(projectTitle(p))}
               </span>
-              <MenuNote>Medya dosyan diskte kalır.</MenuNote>
+              <MenuNote>{T.projects.mediaStays}</MenuNote>
             </span>
             <button
               className="h-6 flex-none cursor-pointer rounded-ui-sm border-0 bg-transparent px-2 text-[12px] text-fg-2 hover:bg-line hover:text-fg"
               onClick={() => setConfirming(null)}
             >
-              Vazgeç
+              {T.common.cancel}
             </button>
             <button
               className="h-6 flex-none cursor-pointer rounded-ui-sm border-0 bg-mercan px-2.5 text-[12px] font-medium text-white hover:brightness-110"
@@ -99,7 +100,7 @@ export function ProjectList({
                 onDelete(p.id);
               }}
             >
-              Sil
+              {T.common.delete}
             </button>
           </li>
         ) : (
@@ -122,8 +123,8 @@ export function ProjectList({
             <IconButton
               className="flex-none opacity-0 group-hover:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
               onClick={() => setConfirming(p.id)}
-              title="Projeyi sil"
-              aria-label={`${projectTitle(p)} projesini sil`}
+              title={T.projects.deleteProject}
+              aria-label={T.projects.deleteNamed(projectTitle(p))}
             >
               <IconTrash />
             </IconButton>
@@ -172,27 +173,27 @@ export function ProjectsMenu({
           aria-haspopup="menu"
           aria-expanded={open}
           onClick={() => setOpen((o) => !o)}
-          title="Projeler"
+          title={T.projects.projects}
         >
-          <IconProjects /> <TbLabel>Projeler</TbLabel> <IconChevron size={12} />
+          <IconProjects /> <TbLabel>{T.projects.projects}</TbLabel> <IconChevron size={12} />
         </button>
       }
     >
       <MenuGroup>
         <MenuItem onClick={act(onNew)}>
-          <span>Yeni proje</span>
+          <span>{T.projects.newProject}</span>
         </MenuItem>
         <MenuItem disabled={!canExport} onClick={act(onExport)}>
-          <span>Projeyi dosya olarak indir</span>
+          <span>{T.projects.exportFile}</span>
           <MenuNote>.harfiyen</MenuNote>
         </MenuItem>
         <MenuItem onClick={act(onImport)}>
-          <span>Proje dosyası aç</span>
+          <span>{T.projects.importFile}</span>
           <MenuNote>.harfiyen</MenuNote>
         </MenuItem>
       </MenuGroup>
       <MenuGroup>
-        <MenuTitle>Son projeler</MenuTitle>
+        <MenuTitle>{T.projects.recent}</MenuTitle>
         {projects.length ? (
           <ProjectList
             className="max-h-[min(50vh,360px)] overflow-y-auto"
@@ -205,15 +206,10 @@ export function ProjectsMenu({
             onDelete={onDelete}
           />
         ) : (
-          <MenuFoot>
-            Yazıya döktüğün kayıtlar burada otomatik saklanır.
-          </MenuFoot>
+          <MenuFoot>{T.projects.empty}</MenuFoot>
         )}
       </MenuGroup>
-      <MenuFoot>
-        Projeler yalnızca bu tarayıcıda saklanır. Medya dosyası proje dosyasına
-        eklenmez.
-      </MenuFoot>
+      <MenuFoot>{T.projects.foot}</MenuFoot>
     </Menu>
   );
 }
@@ -233,14 +229,14 @@ export function ProjectName({
       title={editing ? undefined : title}
     >
       {!onRename ? (
-        title || "Yeni proje"
+        title || T.projects.newProject
       ) : editing ? (
         <input
           className="w-[min(100%,320px)] rounded-ui-sm border border-line bg-bg px-2 py-0.5 text-center tracking-[inherit] text-fg outline-none select-text [font:inherit] focus:border-cini"
           defaultValue={title}
           autoFocus
           spellCheck={false}
-          aria-label="Proje adı"
+          aria-label={T.projects.name}
           onFocus={(e) => e.currentTarget.select()}
           onBlur={(e) => {
             setEditing(false);
@@ -258,7 +254,7 @@ export function ProjectName({
         <button
           className="group inline-flex max-w-full cursor-pointer items-center gap-1.5 rounded-ui-sm border-0 bg-transparent py-0.75 pr-1.5 pl-2 tracking-[inherit] text-inherit [font:inherit] hover:text-fg"
           onClick={() => setEditing(true)}
-          aria-label={`${title}, yeniden adlandır`}
+          aria-label={T.projects.rename(title)}
         >
           <span className="truncate">{title}</span>
           <span className="flex flex-none opacity-0 transition-opacity duration-150 group-hover:opacity-60 group-focus-visible:opacity-60">

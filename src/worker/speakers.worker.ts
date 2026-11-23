@@ -12,6 +12,7 @@ import type { Ort } from "../engine/models";
 import { packFileUrl, SPEAKER_PACK } from "../models";
 import { fetchAll, fetchManifest } from "./modelStore";
 import { pcmChunks } from "./pcm";
+import { W } from "../i18n/worker";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -54,7 +55,7 @@ async function load(jobId: number): Promise<SpeakerEmbedder> {
   const { data: cfg } = await fetchManifest<{ files: Record<string, number> }>(
     packFileUrl(SPEAKER_PACK, SPEAKER_PACK.manifest),
   );
-  if (!cfg) throw new Error("Konuşmacı modeli bulunamadı. Önce `npm run models` çalıştırılmalı.");
+  if (!cfg) throw new Error(W.noSpeakerModel);
   const [model, wasm] = await fetchAll(
     [
       ...SPEAKER_PACK.files.map((f) => ({ url: packFileUrl(SPEAKER_PACK, f), size: cfg.files[f] })),
@@ -90,7 +91,7 @@ async function readFile(jobId: number, file: File, start: number, end: number): 
     } catch {
       throw new Undecodable();
     }
-    if (!track) throw new Error("Bu dosyada ses kanalı yok.");
+    if (!track) throw new Error(W.noAudioTrack);
     if (!(await track.canDecode())) throw new Undecodable();
     const audio = new Features();
     let read = 0;

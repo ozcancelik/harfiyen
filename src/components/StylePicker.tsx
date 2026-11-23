@@ -14,13 +14,13 @@ import type { Word } from "../engine";
 import type { GroundPreview } from "../lib/groundPreview";
 import { paletteById } from "../render/aura";
 import { IconCheck } from "./icons";
+import { T } from "../i18n";
 
-const SAMPLE: Word[] = [
-  { text: "bugün", start: 0, end: 0.4 },
-  { text: "hava", start: 0.4, end: 0.8 },
-  { text: "çok", start: 0.8, end: 1.1 },
-  { text: "güzel", start: 1.1, end: 1.6 },
-];
+/** Four words, said one after another over 1.6 s. */
+const SAMPLE_TIMES = [0, 0.4, 0.8, 1.1, 1.6];
+const SAMPLE: Word[] = T.stylePicker.sample
+  .split(" ")
+  .map((text, i) => ({ text, start: SAMPLE_TIMES[i], end: SAMPLE_TIMES[i + 1] }));
 
 // Cards lay captions out on a small frame; the size is boosted so the
 // look stays legible at thumbnail scale.
@@ -173,7 +173,7 @@ export function StylePicker({
       <div
         className="flex gap-0.5 rounded-lg border border-line-soft bg-well p-0.75"
         role="tablist"
-        aria-label="Stil ailesi"
+        aria-label={T.stylePicker.families}
       >
         {FAMILIES.map((f) => (
           <button
@@ -184,7 +184,7 @@ export function StylePicker({
             aria-selected={tab === f.id}
             onClick={() => setTab(f.id)}
           >
-            {f.label}
+            {T.families[f.id]}
             {/* The chosen style is in another family. */}
             {f.id === family && tab !== family && (
               <>
@@ -192,7 +192,7 @@ export function StylePicker({
                   className="absolute top-1 right-1.5 size-1.25 rounded-full bg-cini"
                   aria-hidden
                 />
-                <span className="sr-only"> (seçili stil burada)</span>
+                <span className="sr-only"> {T.stylePicker.chosenHere}</span>
               </>
             )}
           </button>
@@ -201,13 +201,13 @@ export function StylePicker({
       <div
         className="grid grid-cols-2 gap-2"
         role="radiogroup"
-        aria-label="Altyazı stili"
+        aria-label={T.stylePicker.styles}
       >
         {PRESETS.filter((p) => p.family === tab).map((p) => (
           <StyleCard
             key={p.id}
             id={p.id}
-            label={p.label}
+            label={T.presets[p.id].label}
             selected={settings.preset === p.id}
             settings={settings}
             still={ground?.url ?? null}

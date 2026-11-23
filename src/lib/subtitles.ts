@@ -1,4 +1,5 @@
 import type { Word } from "../engine";
+import { T } from "../i18n";
 
 /** Subtitle files that can be opened in place of a transcription. */
 export const SUBTITLE_EXTS = [".srt", ".vtt"];
@@ -53,7 +54,7 @@ export function parseSubtitles(text: string): Word[] {
       .filter((w) => w && !/^[-–—♪♫]+$/.test(w));
     if (tokens.length && end > start) cues.push({ start, end, tokens });
   }
-  if (!cues.length) throw new Error("Bu dosyada okunabilir altyazı bulunamadı.");
+  if (!cues.length) throw new Error(T.errors.noSubtitles);
 
   // Words must run forward in time: overlapping cues are pushed back.
   cues.sort((a, b) => a.start - b.start);

@@ -5,6 +5,7 @@ import type { Word } from "../engine";
 import type { LogoLayer } from "../render/logoLayer";
 import type { DubMix } from "../tts/dub";
 import type { Encode, FromRender, ToRender } from "../worker/render.worker";
+import { T, tellWorkerLocale } from "../i18n";
 
 export type BurnState =
   | { status: "idle" }
@@ -24,7 +25,7 @@ async function pickFile(name: string): Promise<FileSystemFileHandle | null | und
   const picker = (window as Window & { showSaveFilePicker?: SavePicker }).showSaveFilePicker;
   if (!picker) return null;
   try {
-    return await picker({ suggestedName: name, types: [{ description: "MP4 video", accept: { "video/mp4": [".mp4"] } }] });
+    return await picker({ suggestedName: name, types: [{ description: T.errors.mp4Video, accept: { "video/mp4": [".mp4"] } }] });
   } catch (e) {
     // Cancelled; any other refusal (an embedding page, say) falls back to the private disk.
     return e instanceof DOMException && e.name === "AbortError" ? undefined : null;
@@ -67,6 +68,7 @@ export function useBurner() {
   const ensureWorker = useCallback(() => {
     if (worker.current) return worker.current;
     const w = new Worker(new URL("../worker/render.worker.ts", import.meta.url), { type: "module" });
+    tellWorkerLocale(w);
     w.onmessage = (ev: MessageEvent<FromRender>) => {
       const m = ev.data;
       if (m.jobId !== jobId.current) return;

@@ -1,10 +1,12 @@
 import { useState } from "react";
 import type { SpeechLang } from "../engine";
-import { LANG_NAMES } from "../lib/lang";
+import { LANG_NAMES } from "../i18n/langNames";
 import { MODELS, modelInfo, type ModelId } from "../models";
 import { IconCheck, IconChevron, IconWave } from "./icons";
 import { Menu, MenuFoot, MenuGroup, MenuItem, MenuNote, MenuTitle } from "./Menu";
 import { TbLabel, toolbarButton } from "./ui";
+import { T } from "../i18n";
+import { modelNote, modelSize, modelTier } from "../lib/modelText";
 
 export interface ModelProps {
   value: ModelId;
@@ -36,7 +38,7 @@ export function ModelMenu(props: ModelProps) {
           className={toolbarButton()}
           aria-haspopup="menu"
           aria-expanded={open}
-          title={`Model: ${current.name} (${current.tier})`}
+          title={T.model.tip(current.name, modelTier(current))}
           onClick={() => setOpen((o) => !o)}
         >
           <span className="inline-grid place-items-center text-fg-2">
@@ -66,15 +68,15 @@ export function ModelChoices({
   return (
     <>
       <MenuGroup>
-        <MenuTitle>Yazıya döken model</MenuTitle>
+        <MenuTitle>{T.model.title}</MenuTitle>
         {MODELS.map((m) => {
           const isCached = cached?.has(m.id) ?? false;
           const unavailable = !m.langs.includes(lang)
-            ? `Yalnızca ${m.langs.map((l) => LANG_NAMES[l]).join(" ve ")} anlar; videodaki dil ${LANG_NAMES[lang]}.`
+            ? T.model.onlyKnows(m.langs.map((l) => LANG_NAMES[l]), LANG_NAMES[lang])
             : m.gpuOnly && gpuReason
               ? gpuReason
               : offline && !isCached
-                ? "Henüz indirilmedi; çevrimdışıyken kullanılamaz."
+                ? T.model.notDownloadedOffline
                 : null;
           return (
             <MenuItem
@@ -95,18 +97,18 @@ export function ModelChoices({
                 <span className="flex items-baseline gap-2">
                   <span>{m.name}</span>
                   <MenuNote>
-                    {m.tier} · {m.size}
-                    {isCached && <span className="text-firuze"> · İndirildi</span>}
+                    {modelTier(m)} · {modelSize(m)}
+                    {isCached && <span className="text-firuze"> · {T.model.downloaded}</span>}
                   </MenuNote>
                 </span>
-                <MenuNote>{unavailable ?? m.note}</MenuNote>
+                <MenuNote>{unavailable ?? modelNote(m)}</MenuNote>
               </span>
             </MenuItem>
           );
         })}
       </MenuGroup>
-      <MenuFoot>Model ilk kullanımda indirilir ve bu tarayıcıda saklanır. Ayarlar → Modeller'den indirilip silinebilir.</MenuFoot>
-      {locked && <MenuFoot>Yazıya dökme sürerken değiştirilemez.</MenuFoot>}
+      <MenuFoot>{T.model.foot}</MenuFoot>
+      {locked && <MenuFoot>{T.model.locked}</MenuFoot>}
     </>
   );
 }

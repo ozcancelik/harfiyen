@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { looksLined, textLines, textUnits } from "../lib/align";
 import { IconClose } from "./icons";
 import { Button, IconButton } from "./ui";
+import { T } from "../i18n";
+import { rich } from "../i18n/rich";
 
 const FIELD =
   "min-h-[120px] w-full resize-y rounded-ui-sm border border-line bg-bg px-2 py-1.5 text-[12.5px] leading-[1.5] text-fg outline-none placeholder:text-fg-3 focus:border-cini";
@@ -104,7 +106,6 @@ export function AlignBar({
     });
   /** What one tap starts: the lines, or without lines the sentences. */
   const units = useMemo(() => (count ? textUnits(text, lines) : []), [text, lines, count]);
-  const unitName = lines ? "Satır" : "Cümle";
   const tapBox = useRef<HTMLDivElement>(null);
 
   /** Runs a callback with "busy" on; a long text takes a moment, so "Hizalanıyor…" shows first. */
@@ -176,7 +177,7 @@ export function AlignBar({
   const head = (title: string, close: () => void) => (
     <div className="flex items-center gap-1.5">
       <span className="flex-1 font-medium text-fg">{title}</span>
-      <IconButton onClick={close} title="Kapat" aria-label="Metni hizalamayı kapat">
+      <IconButton onClick={close} title={T.common.close} aria-label={T.align.close}>
         <IconClose size={14} />
       </IconButton>
     </div>
@@ -190,43 +191,40 @@ export function AlignBar({
         tabIndex={-1}
         className="grid flex-none gap-1.5 border-b border-line-soft px-3.5 py-2 text-[12px] text-fg-2 outline-none"
       >
-        {head(`Elle tempo · ${unitName} ${n + 1} / ${units.length}`, () => finish(null))}
+        {head(T.align.tapTitle(lines, n + 1, units.length), () => finish(null))}
         <p className="m-0 text-[14px] leading-[1.5] font-medium text-fg" lang={lang}>
           {units[n]?.join(" ")}
         </p>
         {units[n + 1] && (
           <p className="m-0 leading-[1.5] text-fg-3" lang={lang}>
-            Sonra: {units[n + 1].join(" ")}
+            {T.align.next} {units[n + 1].join(" ")}
           </p>
         )}
         <div className="flex items-center gap-1.5">
-          <span className="flex-1 tabular-nums">Tepki payı: {offset} ms</span>
-          <Button className={SMALL} onClick={() => nudgeOffset(-OFFSET_STEP)} title="Eksi (−)">
+          <span className="flex-1 tabular-nums">{T.align.offset(offset)}</span>
+          <Button className={SMALL} onClick={() => nudgeOffset(-OFFSET_STEP)} title={T.align.minus}>
             −
           </Button>
-          <Button className={SMALL} onClick={() => nudgeOffset(OFFSET_STEP)} title="Artı (+)">
+          <Button className={SMALL} onClick={() => nudgeOffset(OFFSET_STEP)} title={T.align.plus}>
             +
           </Button>
         </div>
         <p className="m-0 text-[11.5px] leading-normal text-fg-3">
-          {unitName} başlarken <b>Enter</b> · <b>Backspace</b> son işareti siler · <b>←</b> / <b>→</b> {JUMP} sn geri /
-          ileri (geri gidince sonraki işaretler silinir) · <b>Boşluk</b> duraklatır · <b>+</b> / <b>−</b> tepki payı ·
-          <b> Esc</b> bitirir. Tepki payı her basıştan düşülür: altyazı geç geliyorsa artır, erken geliyorsa azalt.
-          İşaretlenmeyen {lines ? "satırlar" : "cümleler"} sonuncunun ardına dizilir.
+          {rich(T.align.tapHint(lines, JUMP))}
         </p>
         <div className="flex items-center gap-1.5">
           <Button variant="primary" className={SMALL} onClick={tap}>
-            {unitName} başladı
+            {T.align.started(lines)}
           </Button>
           <Button className={SMALL} disabled={!n} onClick={undoTap}>
-            Geri
+            {T.align.back}
           </Button>
           <span className="flex-1" />
-          <Button className={SMALL} onClick={() => finish(null)} title="İşaretleri at, metni değiştirme">
-            Vazgeç
+          <Button className={SMALL} onClick={() => finish(null)} title={T.align.cancelTip}>
+            {T.common.cancel}
           </Button>
           <Button className={SMALL} disabled={!n} onClick={() => finish(taps)}>
-            Bitir
+            {T.align.finish}
           </Button>
         </div>
       </div>
@@ -235,15 +233,15 @@ export function AlignBar({
 
   return (
     <div className="grid flex-none gap-1.5 border-b border-line-soft px-3.5 py-2 text-[12px] text-fg-2">
-      {head("Metni sese hizala", onClose)}
+      {head(T.align.title, onClose)}
       <textarea
         ref={area}
         className={FIELD}
         value={text}
         lang={lang}
         spellCheck
-        placeholder="Şarkı sözlerini, konuşma metnini ya da şiiri yapıştır…"
-        aria-label="Hizalanacak metin"
+        placeholder={T.align.placeholder}
+        aria-label={T.align.textLabel}
         onChange={(e) => {
           onText(e.target.value);
           setError(null);
@@ -260,14 +258,14 @@ export function AlignBar({
       />
       <label className="flex items-center gap-1.5">
         <input type="checkbox" checked={lines} onChange={(e) => setLinesChoice(e.target.checked)} />
-        Her satır ayrı altyazı satırı olsun
+        {T.align.eachLine}
       </label>
       <label
         className={`flex items-center gap-1.5 ${refineIssue ? "opacity-60" : ""}`}
-        title={refineIssue ?? "Whisper kelimeleri doğrudan seste arar; dökümün kaçırdığı kelimeler de gerçek zamanını alır."}
+        title={refineIssue ?? T.align.refineTip}
       >
         <input type="checkbox" checked={refine} disabled={!!refineIssue || busy} onChange={(e) => changeRefine(e.target.checked)} />
-        Sesle ince ayar (daha isabetli, daha yavaş)
+        {T.align.refine}
       </label>
       {refineIssue && <p className="m-0 -mt-1 pl-5 text-[11.5px] text-fg-3">{refineIssue}</p>}
       {error && (
@@ -276,21 +274,19 @@ export function AlignBar({
         </p>
       )}
       <p className="m-0 text-[11.5px] leading-normal text-fg-3">
-        <b>Sese hizala</b>: kelimeler metinden, zamanlar dökümden gelir. Dökümün duymadığı yerler için <b>Elle tempo
-        tut</b>: kayıt baştan çalar, her {lines ? "satır" : "cümle"} başlarken Enter'a basarsın. <b>[Nakarat]</b> gibi
-        tek başına duran başlıklar atlanır. ⌘Z / Ctrl+Z geri alır.
+        {rich(T.align.hint(lines))}
       </p>
       <div className="flex items-center justify-end gap-1.5">
         <Button
           className={SMALL}
           onClick={startTaps}
           disabled={!count || busy || !playback}
-          title={playback ? undefined : "Bu projede çalınacak ses dosyası yok."}
+          title={playback ? undefined : T.align.noPlayback}
         >
-          Elle tempo tut
+          {T.align.tap}
         </Button>
         <Button variant="primary" className={SMALL} onClick={align} disabled={!count || busy}>
-          {busy ? (progress ? `Seste aranıyor ${progress.done}/${progress.total}` : "Hizalanıyor…") : "Sese hizala"}
+          {busy ? (progress ? T.align.searching(progress.done, progress.total) : T.align.aligning) : T.align.align}
         </Button>
       </div>
     </div>

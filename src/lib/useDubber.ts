@@ -7,6 +7,7 @@ import { RATE } from "../tts/ema";
 import { splitSentences } from "./translation";
 import { isMtLang } from "../engine/languages";
 import type { DubLang, DubLine, DubOverflow, FromTts, ToTts, Voice, VoiceModel } from "../worker/tts.worker";
+import { tellWorkerLocale } from "../i18n";
 
 export type { DubLang, DubOverflow, Voice, VoiceModel };
 export const DEFAULT_VOICE: Voice = { lang: "tr", model: "ema", style: "M3", pitch: 0, seed: 0 };
@@ -223,6 +224,7 @@ export function useDubber() {
   const ensureWorker = useCallback(() => {
     if (worker.current) return worker.current;
     const w = new Worker(new URL("../worker/tts.worker.ts", import.meta.url), { type: "module" });
+    tellWorkerLocale(w);
     w.onmessage = (ev: MessageEvent<FromTts>) => {
       const m = ev.data;
       if (m.jobId < 0) {

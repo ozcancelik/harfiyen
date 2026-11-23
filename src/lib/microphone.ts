@@ -2,6 +2,8 @@
 // compressed recording of the same stream (MediaRecorder) for playback and
 // export afterwards.
 
+import { T } from "../i18n";
+
 const WORKLET = `
 class Tap extends AudioWorkletProcessor {
   constructor() {
@@ -44,11 +46,11 @@ export interface Microphone {
 function recordingName() {
   const d = new Date();
   const p = (n: number) => String(n).padStart(2, "0");
-  return `Kayıt ${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`;
+  return T.errors.recordingName(`${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}`);
 }
 
 export async function startMicrophone(onChunk: (pcm: Float32Array) => void): Promise<Microphone> {
-  if (!navigator.mediaDevices?.getUserMedia) throw new MicError("Bu tarayıcı mikrofon erişimini desteklemiyor.");
+  if (!navigator.mediaDevices?.getUserMedia) throw new MicError(T.errors.noMic);
   let stream: MediaStream;
   try {
     stream = await navigator.mediaDevices.getUserMedia({
@@ -56,9 +58,9 @@ export async function startMicrophone(onChunk: (pcm: Float32Array) => void): Pro
     });
   } catch (e) {
     const name = (e as DOMException)?.name;
-    if (name === "NotAllowedError") throw new MicError("Mikrofon izni verilmedi. Adres çubuğundaki izinlerden açabilirsin.");
-    if (name === "NotFoundError") throw new MicError("Bağlı bir mikrofon bulunamadı.");
-    throw new MicError(`Mikrofon açılamadı (${name ?? e}).`);
+    if (name === "NotAllowedError") throw new MicError(T.errors.micDenied);
+    if (name === "NotFoundError") throw new MicError(T.errors.micMissing);
+    throw new MicError(T.errors.micFailed(String(name ?? e)));
   }
 
   const ctx = new AudioContext();

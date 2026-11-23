@@ -19,6 +19,7 @@ import { readSpeakers, type Speakers } from "./speakers";
 import type { Translation } from "./translation";
 import type { TimeRange } from "./useTranscriber";
 import type { DubOverflow, Voice } from "../worker/tts.worker";
+import { T } from "../i18n";
 
 export interface MediaInfo {
   name: string;
@@ -362,11 +363,11 @@ export function projectFromFile(text: string, defaults: CaptionSettings): Projec
   try {
     d = JSON.parse(text);
   } catch {
-    throw new Error("Proje dosyası okunamadı.");
+    throw new Error(T.errors.projectUnreadable);
   }
-  if (d?.format !== FORMAT || !Array.isArray(d.words)) throw new Error("Bu bir Harfiyen proje dosyası değil.");
+  if (d?.format !== FORMAT || !Array.isArray(d.words)) throw new Error(T.errors.notProject);
   if (typeof d.version !== "number" || d.version > 1)
-    throw new Error("Bu proje dosyası daha yeni bir Harfiyen sürümüyle kaydedilmiş.");
+    throw new Error(T.errors.newerProject);
   const num = (x: unknown) => (typeof x === "number" && Number.isFinite(x) ? x : null);
   const readWords = (list: unknown) =>
     (Array.isArray(list) ? (list as Record<string, unknown>[]) : [])
@@ -389,7 +390,7 @@ export function projectFromFile(text: string, defaults: CaptionSettings): Projec
   const now = Date.now();
   return {
     id: typeof d.id === "string" && d.id ? d.id : crypto.randomUUID(),
-    name: typeof d.name === "string" && d.name ? d.name : "Adsız proje",
+    name: typeof d.name === "string" && d.name ? d.name : T.errors.untitled,
     createdAt: num(d.createdAt) ?? now,
     updatedAt: now,
     live: d.live === true,

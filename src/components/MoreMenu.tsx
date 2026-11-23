@@ -5,6 +5,7 @@ import { Menu, MenuGroup, MenuItem, MenuNote } from "./Menu";
 import { ModelChoices, type ModelProps } from "./ModelMenu";
 import { ProviderChoices, shownProvider, type ProviderProps } from "./ProviderMenu";
 import { toolbarButton } from "./ui";
+import { T } from "../i18n";
 
 // Phones: the toolbar has no room for the model, provider and settings
 // buttons, so they share one "⋯" menu. A row opens its list in place.
@@ -34,8 +35,8 @@ export function MoreMenu({
           className={toolbarButton({ compact: true })}
           aria-haspopup="menu"
           aria-expanded={open}
-          aria-label="Diğer"
-          title="Diğer"
+          aria-label={T.model.more}
+          title={T.model.more}
           onClick={() => {
             setView("main");
             setOpen((o) => !o);
@@ -48,9 +49,9 @@ export function MoreMenu({
       {view === "main" && (
         <>
           <MenuGroup>
-            <Row label="Model" value={modelInfo(model.value).name} onClick={() => setView("model")} />
+            <Row label={T.model.model} value={modelInfo(model.value).name} onClick={() => setView("model")} />
             <Row
-              label="Çalıştırma"
+              label={T.model.runOn}
               value={shownProvider(provider).shown.label.split(" (")[0]}
               onClick={() => setView("provider")}
             />
@@ -63,7 +64,7 @@ export function MoreMenu({
               }}
             >
               <span className="flex items-center gap-2">
-                <IconSettings /> Ayarlar
+                <IconSettings /> {T.common.settings}
               </span>
             </MenuItem>
           </MenuGroup>
@@ -75,7 +76,7 @@ export function MoreMenu({
             <span className="inline-grid rotate-90">
               <IconChevron size={12} />
             </span>
-            Geri
+            {T.common.back}
           </span>
         </MenuItem>
       )}

@@ -9,6 +9,7 @@ import type { Ort } from "../engine/models";
 import { MT_PACKS, packFileUrl, type MtPair } from "../models";
 import { Translator, type MtConfig, type MtVocab } from "../mt/translator";
 import { fetchAll, fetchManifest } from "./modelStore";
+import { W } from "../i18n/worker";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -36,7 +37,7 @@ let queue: Promise<void> = Promise.resolve();
 async function load(jobId: number, pair: MtPair): Promise<Translator> {
   const MT_PACK = MT_PACKS[pair];
   const { data: cfg } = await fetchManifest<MtConfig>(packFileUrl(MT_PACK, MT_PACK.manifest));
-  if (!cfg) throw new Error("Çeviri modeli bulunamadı. Önce `npm run models` çalıştırılmalı.");
+  if (!cfg) throw new Error(W.noMtModel);
   const [encoder, decoder, spm, wasm] = await fetchAll(
     [
       ...MT_PACK.files.map((f) => ({ url: packFileUrl(MT_PACK, f), size: cfg.files[f] })),

@@ -4,7 +4,11 @@ import "./lib/theme";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { T } from "./i18n";
+import { setSpeakerName } from "./lib/speakers";
 import "./index.css";
+
+setSpeakerName(T.errors.speaker);
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

@@ -6,6 +6,7 @@ import { PACKS, packFileUrl, type ModelPack } from "../models";
 import { complete, fetchManifest, listCached, removeCached, storeFile, type CachedFile, type FileRequest } from "../worker/modelStore";
 import { fileSize } from "./format";
 import { askPersist } from "./projectStore";
+import { T } from "../i18n";
 
 /** The ONNX runtime every model needs; approximate, as in the workers. */
 const RUNTIME: FileRequest = { url: new URL(ortWasmUrl, location.href).href, size: 26_800_000, approx: true };
@@ -185,7 +186,7 @@ export async function downloadPacks(
   const info = await storageInfo();
   const want = total - loaded;
   if (info && info.quota && info.quota - info.usage < want * 1.1 + 50_000_000) {
-    throw new Error(`Yer yetmiyor: ${fileSize(want)} gerekiyor, tarayıcının ayırdığı alanda ${fileSize(Math.max(0, info.quota - info.usage))} boş.`);
+    throw new Error(T.errors.noSpace(fileSize(want), fileSize(Math.max(0, info.quota - info.usage))));
   }
 
   askPersist();
@@ -212,15 +213,15 @@ export interface GpuSupport {
 /** What this device can run, checked on the page (the worker checks again before loading). */
 export async function gpuSupport(): Promise<GpuSupport> {
   if (!("gpu" in navigator) || !navigator.gpu) {
-    const why = "Bu tarayıcı WebGPU desteklemiyor.";
+    const why = T.errors.noWebGpu;
     return { gpu: why, f16: why };
   }
   const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" }).catch(() => null);
   if (!adapter) {
-    const why = "Uygun bir ekran kartı bulunamadı.";
+    const why = T.errors.noGpu;
     return { gpu: why, f16: why };
   }
-  return { gpu: null, f16: adapter.features.has("shader-f16") ? null : "Ekran kartı 16 bit hesaplamayı desteklemiyor." };
+  return { gpu: null, f16: adapter.features.has("shader-f16") ? null : T.errors.noF16 };
 }
 
 export const unavailable = (p: ModelPack, gpu: GpuSupport) => (p.gpuOnly ? gpu.gpu : null) ?? (p.needsF16 ? gpu.f16 : null);

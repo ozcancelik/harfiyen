@@ -33,10 +33,10 @@ export type PresetId =
 /** Families group the style picker: calm lines, word-by-word highlights, big words. */
 export type PresetFamily = "sakin" | "vurgulu" | "iri";
 
-export const FAMILIES: { id: PresetFamily; label: string }[] = [
-  { id: "sakin", label: "Sakin" },
-  { id: "vurgulu", label: "Vurgulu" },
-  { id: "iri", label: "İri" },
+export const FAMILIES: { id: PresetFamily }[] = [
+  { id: "sakin" },
+  { id: "vurgulu" },
+  { id: "iri" },
 ];
 
 /** How each word reacts while it is being spoken. */
@@ -111,8 +111,6 @@ export type StyleKey = keyof Preset["defaults"];
 
 export interface Preset {
   id: PresetId;
-  label: string;
-  note: string;
   family: PresetFamily;
   /** How words are grouped into what is on screen at once. */
   grouping: CueRules;
@@ -146,8 +144,6 @@ export interface Preset {
 export const PRESETS: Preset[] = [
   {
     id: "klasik",
-    label: "Klasik",
-    note: "İki satır altyazı, koyu kutu içinde.",
     family: "sakin",
     grouping: { gap: 0.8, maxDuration: 6.5, maxChars: 84 },
     maxLines: 2,
@@ -165,8 +161,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "karaoke",
-    label: "Karaoke",
-    note: "Satır görünür, söylenen kelimeler belirginleşir.",
     family: "vurgulu",
     grouping: { gap: 0.8, maxDuration: 5, maxChars: 56 },
     maxLines: 2,
@@ -184,8 +178,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "dolgu",
-    label: "Dolgu",
-    note: "Söylenen kelime, konuşma hızında soldan sağa renkle dolar.",
     family: "vurgulu",
     grouping: { gap: 0.8, maxDuration: 5, maxChars: 56 },
     maxLines: 2,
@@ -203,8 +195,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "akis",
-    label: "Akış",
-    note: "Kelimeler söylendikçe yerinde belirir.",
     family: "vurgulu",
     grouping: { gap: 0.8, maxDuration: 5, maxChars: 56 },
     maxLines: 2,
@@ -223,8 +213,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "odak",
-    label: "Odak",
-    note: "Kelimeler söylendikçe bulanıktan netleşir.",
     family: "vurgulu",
     grouping: { gap: 0.8, maxDuration: 5, maxChars: 56 },
     maxLines: 2,
@@ -243,8 +231,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "vurgu",
-    label: "Vurgu",
-    note: "Kısa ifadeler, konuşulan kelime renkli kutuda.",
     family: "vurgulu",
     grouping: { gap: 0.5, maxDuration: 2.4, maxChars: 24 },
     maxLines: 2,
@@ -262,8 +248,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "pop",
-    label: "Pop",
-    note: "Bir iki iri kelime, ortada, zıplayarak gelir.",
     family: "iri",
     grouping: { gap: 0.4, maxDuration: 1.3, maxChars: 13 },
     maxLines: 2,
@@ -281,8 +265,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "tek",
-    label: "Tek kelime",
-    note: "Ortada tek iri kelime, söylendiği anda gelir.",
     family: "iri",
     grouping: { gap: 0.6, maxDuration: 2, maxChars: 40, maxWords: 1, minDuration: 0.25 },
     maxLines: 2,
@@ -300,8 +282,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "netles",
-    label: "Netleş",
-    note: "Ortada tek iri kelime, bulanıktan netleşerek yerine oturur.",
     family: "iri",
     grouping: { gap: 0.6, maxDuration: 2, maxChars: 40, maxWords: 1, minDuration: 0.25 },
     maxLines: 2,
@@ -320,8 +300,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "sade",
-    label: "Sade",
-    note: "Kutusuz, hafif gölgeli, sakin.",
     family: "sakin",
     grouping: { gap: 0.8, maxDuration: 5, maxChars: 64 },
     maxLines: 2,
@@ -339,8 +317,6 @@ export const PRESETS: Preset[] = [
   },
   {
     id: "cam",
-    label: "Cam",
-    note: "İki satır altyazı, arkasındaki video buzlu camla bulanıklaşır.",
     family: "sakin",
     grouping: { gap: 0.8, maxDuration: 6.5, maxChars: 84 },
     maxLines: 2,

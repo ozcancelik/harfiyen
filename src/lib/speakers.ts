@@ -14,7 +14,10 @@ export interface Speakers {
   turns: Turn[];
 }
 
-export const defaultName = (i: number) => `Konuşmacı ${i + 1}`;
+let speakerName = (n: number) => `Konuşmacı ${n}`;
+/** The page names speakers in the interface language (main.tsx); the MCP server keeps the Turkish default. */
+export const setSpeakerName = (name: (n: number) => string) => (speakerName = name);
+export const defaultName = (i: number) => speakerName(i + 1);
 
 /** Told apart on light and dark panes alike. */
 const COLORS = ["#476de6", "#e0703c", "#1f9e89", "#c04fa8", "#c9a227", "#6a8f2f", "#8a63d2", "#d1495b"];

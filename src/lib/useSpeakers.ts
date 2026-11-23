@@ -4,6 +4,7 @@ import type { FromSpeakers, ToSpeakers } from "../worker/speakers.worker";
 import { decodeWithAudioContext } from "./decodeFallback";
 import { fromLabels, type Speakers } from "./speakers";
 import type { TimeRange } from "./useTranscriber";
+import { formatNumber, T, tellWorkerLocale } from "../i18n";
 
 export type SpeakersState =
   | { status: "idle" }
@@ -15,12 +16,12 @@ export type SpeakersState =
 export function speakersProgress(s: SpeakersState): { label: string; value: number } | null {
   if (s.status === "download") {
     const value = s.loaded / (s.total || 1);
-    return { label: `Konuşmacı modeli indiriliyor %${Math.floor(value * 100)}`, value };
+    return { label: T.errors.speakerModelDownloading(Math.floor(value * 100)), value };
   }
   if (s.status === "running") {
     // Reading the audio is the first fifth or so of the work.
     const value = s.phase === "read" ? s.done * 0.2 : 0.2 + s.done * 0.8;
-    return { label: `${s.phase === "read" ? "Ses okunuyor" : "Sesler karşılaştırılıyor"} %${Math.floor(value * 100)}`, value };
+    return { label: `${s.phase === "read" ? T.errors.readingAudio : T.errors.comparingVoices} ${formatNumber(Math.floor(value * 100) / 100, { style: "percent" })}`, value };
   }
   return null;
 }
@@ -43,6 +44,7 @@ export function useSpeakers() {
   const ensureWorker = useCallback(() => {
     if (worker.current) return worker.current;
     const w = new Worker(new URL("../worker/speakers.worker.ts", import.meta.url), { type: "module" });
+    tellWorkerLocale(w);
     w.onmessage = async (ev: MessageEvent<FromSpeakers>) => {
       const m = ev.data;
       if (m.jobId !== jobId.current) return;
@@ -75,7 +77,7 @@ export function useSpeakers() {
                 [pcm.buffer],
               );
             } catch {
-              if (m.jobId === jobId.current) setState({ status: "error", message: "Bu dosyanın sesi çözülemedi." });
+              if (m.jobId === jobId.current) setState({ status: "error", message: T.errors.undecodable });
             }
             return;
           }

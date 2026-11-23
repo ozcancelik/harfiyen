@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { Cue } from "../lib/cues";
 import { formatTime, parseTime } from "../lib/timing";
 import { Button } from "./ui";
+import { formatNumber, T } from "../i18n";
 
 /** Nudge steps, seconds: plain and with Shift. */
 const STEP = 0.1;
@@ -90,7 +91,7 @@ export function TimingEditor({
           className={`rounded-[4px] border-0 px-1.5 py-0.5 text-[12px] ${w === null ? "bg-cini text-white" : "bg-raised text-fg-2"}`}
           onClick={() => setWord(null)}
         >
-          Satırın tamamı
+          {T.timingEditor.wholeLine}
         </button>
         {cue.words.map((x, i) => (
           <button
@@ -106,41 +107,39 @@ export function TimingEditor({
       </div>
       {(
         [
-          ["Başlangıç", start, setStart],
-          ["Bitiş", end, setEnd],
+          [T.timingEditor.start, start, setStart],
+          [T.timingEditor.end, end, setEnd],
         ] as const
       ).map(([label, t, set]) => (
         <div key={label} className="flex flex-wrap items-center gap-1.5">
           <span className="w-[62px]">{label}</span>
           <TimeField label={label} value={t} onChange={set} />
-          <Button className={SMALL} onClick={(e) => set(t - step(e.shiftKey))} title="Shift ile 0,5 sn">
-            −0,1
+          <Button className={SMALL} onClick={(e) => set(t - step(e.shiftKey))} title={T.timingEditor.shiftTip}>
+            −{formatNumber(0.1)}
           </Button>
-          <Button className={SMALL} onClick={(e) => set(t + step(e.shiftKey))} title="Shift ile 0,5 sn">
-            +0,1
+          <Button className={SMALL} onClick={(e) => set(t + step(e.shiftKey))} title={T.timingEditor.shiftTip}>
+            +{formatNumber(0.1)}
           </Button>
-          <Button className={SMALL} onClick={() => set(now())} title="Oynatıcının şu anki zamanı">
-            Şu an
+          <Button className={SMALL} onClick={() => set(now())} title={T.timingEditor.nowTip}>
+            {T.timingEditor.now}
           </Button>
         </div>
       ))}
       <div className="flex flex-wrap items-center gap-1.5">
-        <span className="w-[62px]">Kaydır</span>
-        <Button className={SMALL} onClick={(e) => onShift(first, count, -step(e.shiftKey))} title="Alt + ← (Shift ile 0,5 sn)">
-          ← 0,1
+        <span className="w-[62px]">{T.timingEditor.shift}</span>
+        <Button className={SMALL} onClick={(e) => onShift(first, count, -step(e.shiftKey))} title={T.timingEditor.shiftLeftTip}>
+          ← {formatNumber(0.1)}
         </Button>
-        <Button className={SMALL} onClick={(e) => onShift(first, count, step(e.shiftKey))} title="Alt + → (Shift ile 0,5 sn)">
-          0,1 →
+        <Button className={SMALL} onClick={(e) => onShift(first, count, step(e.shiftKey))} title={T.timingEditor.shiftRightTip}>
+          {formatNumber(0.1)} →
         </Button>
         <span className="flex-1" />
         <Button className={SMALL} onClick={onClose} title="Esc">
-          Kapat
+          {T.common.close}
         </Button>
       </div>
       <p className="m-0 text-[11.5px] leading-normal text-fg-3">
-        Bir kelimeye tıklayınca yalnız onun zamanı değişir. Satırın uzunluğu değişince kelimeleri aynı oranda
-        yayılır. Zamanlar önceki ve sonraki kelimeleri geçmez; bitişik kelime aradaki sınırla birlikte uzar ya da
-        kısalır. Alt + ← / → kaydırır, Shift ile 0,5 sn; her değişiklik ⌘Z / Ctrl+Z ile geri alınır.
+        {T.timingEditor.hint}
       </p>
     </div>
   );

@@ -21,8 +21,9 @@ import {
 import type { Crop } from "./crop";
 import type { JumpCut } from "./cuts";
 import type { Job, TimeRange } from "./useTranscriber";
+import { T } from "../i18n";
 
-const LIVE_NAME = "Canlı kayıt";
+const LIVE_NAME = T.app2.liveRecording;
 
 /** Something to save: a finished (or stopped) transcript, or a file waiting to be transcribed. */
 const saveable = (j: Job | null): j is Job =>

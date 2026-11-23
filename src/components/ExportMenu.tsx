@@ -23,27 +23,28 @@ import { Meter } from "./Indicators";
 import { OPT_NOTE, OPT_TITLE, Select } from "./Select";
 import { LinkButton, toolbarButton } from "./ui";
 import { Menu, MenuError, MenuFoot, MenuGroup, MenuItem, MenuNote, MenuTitle } from "./Menu";
+import { formatNumber, T } from "../i18n";
 
 const CODECS: { value: OutputCodec; label: string }[] = [
   { value: "avc", label: "H.264" },
   { value: "hevc", label: "HEVC" },
 ];
 const QUALITIES: { value: OutputQuality; label: string }[] = [
-  { value: "source", label: "Kaynakla aynı" },
-  { value: "low", label: "Düşük" },
-  { value: "medium", label: "Orta" },
-  { value: "high", label: "Yüksek" },
-  { value: "very-high", label: "Çok yüksek" },
+  { value: "source", label: T.export.sameAsSource },
+  { value: "low", label: T.export.low },
+  { value: "medium", label: T.export.medium },
+  { value: "high", label: T.export.high },
+  { value: "very-high", label: T.export.veryHigh },
 ];
 const RESOLUTION_NAMES: Record<OutputResolution, string> = {
-  source: "Kaynakla aynı",
+  source: T.export.sameAsSource,
   "2160": "4K",
   "1080": "1080p",
   "720": "720p",
 };
-const ENCODER: Record<Exclude<Encoder, null>, string> = { hardware: "Ekran kartı", software: "İşlemci" };
+const ENCODER: Record<Exclude<Encoder, null>, string> = { hardware: T.export.gpu, software: T.export.cpu };
 
-const mbps = (bits: number) => (bits / 1e6).toLocaleString("tr-TR", { maximumFractionDigits: 1 });
+const mbps = (bits: number) => formatNumber(bits / 1e6, { maximumFractionDigits: 1 });
 const codecName = (c: OutputCodec) => CODECS.find((o) => o.value === c)!.label;
 
 /** Codec tile: the blue wash when selected; the full blue is kept for the main button. */
@@ -128,6 +129,7 @@ export function ExportMenu({
   const badCodec = undecodable(source);
   const canCreate = has && complete && canBurn && (!source || !!encoder) && !badCodec;
   const wide = `${toolbarButton({ primary: true })} w-full justify-center`;
+  const backdrop = photo === "video" ? T.export.backdropVideo : photo ? T.export.backdropPhoto : T.export.backdropAura;
 
   const cues = () => importedCues(words) ?? buildCues(words);
   const item = (label: string, note: string, onClick: () => void, enabled = has && complete) => (
@@ -150,52 +152,52 @@ export function ExportMenu({
           disabled={!has}
           onClick={() => setOpen((o) => !o)}
         >
-          <IconExport /> Dışa aktar <IconChevron size={12} />
+          <IconExport /> {T.export.export} <IconChevron size={12} />
         </button>
       }
     >
       <MenuGroup>
-        <MenuTitle>{captions ? "Altyazılı video" : "Video (altyazısız)"}</MenuTitle>
+        <MenuTitle>{captions ? T.export.captionedVideo : T.export.plainVideo}</MenuTitle>
         {burn.status === "running" ? (
           <div className="grid gap-2 px-2 pt-1 pb-2">
             <Meter value={burn.progress} className="w-full" />
             <div className="flex items-baseline justify-between gap-3">
               <MenuNote>
-                Oluşturuluyor, %{Math.floor(burn.progress * 100)}
+                {T.export.creating(Math.floor(burn.progress * 100))}
                 {burn.remaining !== null
-                  ? `, kalan ${remaining(burn.remaining)}`
-                  : burn.fps > 0 && `, ${burn.fps.toFixed(0)} kare/sn`}
+                  ? T.export.left(remaining(burn.remaining))
+                  : burn.fps > 0 && T.export.fps(burn.fps.toFixed(0))}
               </MenuNote>
-              <LinkButton onClick={onCancelBurn}>Durdur</LinkButton>
+              <LinkButton onClick={onCancelBurn}>{T.export.stop}</LinkButton>
             </div>
           </div>
         ) : burn.status === "done" ? (
           <div className="grid gap-2 px-2 pt-1 pb-2">
             {burn.url ? (
               <a className={wide} href={burn.url} download={videoName}>
-                <IconDownload /> Videoyu indir
+                <IconDownload /> {T.export.download}
               </a>
             ) : (
               // Written straight into the file the user picked: nothing left to download.
               <p className="m-0 flex items-center gap-2 text-[12.5px] text-firuze">
                 <IconCheck size={14} />
-                <span className="min-w-0 truncate">{burn.saved} kaydedildi</span>
+                <span className="min-w-0 truncate">{T.export.saved(burn.saved ?? "")}</span>
               </p>
             )}
             <div className="flex items-baseline justify-between gap-3">
               <MenuNote>
-                MP4, {codecName(out.codec)}, {megabytes(burn.size)} MB, {fmtDuration(burn.elapsed)} sürdü
+                MP4, {codecName(out.codec)}, {megabytes(burn.size)} MB, {T.export.took(fmtDuration(burn.elapsed))}
               </MenuNote>
-              <LinkButton onClick={onResetBurn}>Yeniden oluştur</LinkButton>
+              <LinkButton onClick={onResetBurn}>{T.export.recreate}</LinkButton>
             </div>
           </div>
         ) : (
           <div className="grid gap-3 px-2 pt-1 pb-2">
             {/* Only when there is a choice. */}
             {source && resolution && source.resolutions.length > 1 && (
-              <Field label="Çözünürlük">
+              <Field label={T.export.resolution}>
                 <Select<OutputResolution>
-                  label="Çözünürlük"
+                  label={T.export.resolution}
                   value={resolution.value}
                   options={source.resolutions.map((r) => ({ value: r.value, label: RESOLUTION_NAMES[r.value] }))}
                   onChange={(value) => onOutput({ ...output, resolution: value })}
@@ -211,11 +213,11 @@ export function ExportMenu({
                     );
                   }}
                 />
-                {upscaled && <MenuNote>Görüntü büyütülür; altyazı bu boyutta çizildiği için keskin çıkar.</MenuNote>}
+                {upscaled && <MenuNote>{T.export.upscaled}</MenuNote>}
               </Field>
             )}
-            <Field label="Video kodlaması">
-              <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label="Video kodlaması">
+            <Field label={T.export.codec}>
+              <div className="grid grid-cols-2 gap-1.5" role="radiogroup" aria-label={T.export.codec}>
                 {CODECS.map((c) => {
                   const e = resolution?.encoders[c.value];
                   return (
@@ -231,16 +233,16 @@ export function ExportMenu({
                       <span className="text-[12.5px] font-[560]">{c.label}</span>
                       <span className="flex items-center gap-1 text-[11.5px] text-fg-3">
                         {e === "hardware" ? <IconGpu size={13} /> : e === "software" ? <IconCpu size={13} /> : null}
-                        {source ? (e ? ENCODER[e] : "Bu tarayıcıda yok") : "Bakılıyor…"}
+                        {source ? (e ? ENCODER[e] : T.export.notInBrowser) : T.export.checking}
                       </span>
                     </button>
                   );
                 })}
               </div>
             </Field>
-            <Field label="Kalite">
+            <Field label={T.export.quality}>
               <Select<OutputQuality>
-                label="Kalite"
+                label={T.export.quality}
                 value={out.quality}
                 options={QUALITIES.filter((q) => q.value !== "source" || (source ? !!source.video : isVideo))}
                 onChange={(quality) => onOutput({ ...output, quality })}
@@ -261,29 +263,29 @@ export function ExportMenu({
             </Field>
             <div className="grid gap-1.5">
               <button className={wide} disabled={!canCreate} onClick={onBurn}>
-                Videoyu oluştur
+                {T.export.create}
               </button>
               {badCodec ? (
-                <MenuNote>Bu tarayıcı {badCodec} kodlamasını çözemiyor; video Chrome'da oluşturulabilir.</MenuNote>
+                <MenuNote>{T.export.badCodec(badCodec)}</MenuNote>
               ) : (
                 <MenuNote>
                   {isVideo
                     ? kinetic
-                      ? "Kinetik tipografi görüntüye yazılır"
+                      ? T.export.kineticOnVideo
                       : captions
-                        ? "Altyazı görüntüye yazılır"
-                        : "Altyazısız; varsa kadraj ve logoyla"
+                        ? T.export.captionsOnVideo
+                        : T.export.plainOnVideo
                     : kinetic
-                      ? "Ses ve kinetik tipografi"
+                      ? T.export.kineticOnAudio
                       : captions
-                        ? `Ses, ${photo === "video" ? "arka plan videosu" : photo ? "fotoğraf" : "hareketli aura"} ve altyazı`
-                        : `Ses ve ${photo === "video" ? "arka plan videosu" : photo ? "fotoğraf" : "hareketli aura"}, altyazısız; varsa logoyla`}
+                        ? T.export.captionsOnAudio(backdrop)
+                        : T.export.plainOnAudio(backdrop)}
                   , MP4
-                  {source && `, yaklaşık ${size(out)}`}.
+                  {source && T.export.about(size(out))}.
                 </MenuNote>
               )}
               {!badCodec && gpu === false && (
-                <MenuNote>Ekran kartı kullanılamıyor: video daha yavaş oluşur, buzlu cam ve aura sadeleşir.</MenuNote>
+                <MenuNote>{T.export.noGpu}</MenuNote>
               )}
             </div>
           </div>
@@ -291,17 +293,17 @@ export function ExportMenu({
         {burn.status === "error" && <MenuError>{burn.message}</MenuError>}
       </MenuGroup>
       <MenuGroup>
-        <MenuTitle>Altyazı dosyası</MenuTitle>
-        {item("SRT", "Çoğu oynatıcı ve kurgu programı", () => download(`${baseName}.srt`, toSrt(cues(), speakers), "application/x-subrip"))}
-        {item("WebVTT", "Web ve YouTube", () => download(`${baseName}.vtt`, toVtt(cues(), speakers), "text/vtt"))}
+        <MenuTitle>{T.export.captionFile}</MenuTitle>
+        {item("SRT", T.export.srtNote, () => download(`${baseName}.srt`, toSrt(cues(), speakers), "application/x-subrip"))}
+        {item("WebVTT", T.export.vttNote, () => download(`${baseName}.vtt`, toVtt(cues(), speakers), "text/vtt"))}
       </MenuGroup>
       <MenuGroup>
-        <MenuTitle>Metin</MenuTitle>
-        {item("Düz metin", "TXT, paragraflar", () => download(`${baseName}.txt`, toText(words, speakers), "text/plain"), has)}
-        {item("Kelime zamanları", "JSON", () => download(`${baseName}.json`, toJson(words, meta, speakers), "application/json"), has)}
+        <MenuTitle>{T.export.text}</MenuTitle>
+        {item(T.export.plainText, T.export.plainTextNote, () => download(`${baseName}.txt`, toText(words, speakers), "text/plain"), has)}
+        {item(T.export.wordTimes, "JSON", () => download(`${baseName}.json`, toJson(words, meta, speakers), "application/json"), has)}
         {item(
-          copied ? "Kopyalandı" : "Metni kopyala",
-          "Panoya",
+          copied ? T.export.copied : T.export.copy,
+          T.export.toClipboard,
           async () => {
             await navigator.clipboard.writeText(toText(words, speakers));
             setCopied(true);
@@ -310,7 +312,7 @@ export function ExportMenu({
           has,
         )}
       </MenuGroup>
-      {!complete && <MenuFoot>Altyazı ve video, yazıya döküm bitince hazır olur.</MenuFoot>}
+      {!complete && <MenuFoot>{T.export.notComplete}</MenuFoot>}
     </Menu>
   );
 }

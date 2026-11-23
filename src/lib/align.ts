@@ -9,6 +9,7 @@
 // Adapted from emguts/harfiyen (sarki-ozellikleri branch, src/lib/lyrics.ts).
 
 import type { Word } from "../engine";
+import { T } from "../i18n";
 
 /** Cost of a text word with no transcribed word, and of a transcribed word with no text word. */
 const GAP_TEXT = 0.5;
@@ -214,7 +215,7 @@ export function textUnits(text: string, lines: boolean): string[][] {
 function parse(text: string, lines: boolean): Parsed {
   const ls = textLines(text);
   const words = ls.flat();
-  if (!words.length) throw new Error("Yapıştırılan metinde kelime bulunamadı.");
+  if (!words.length) throw new Error(T.errors.noWordsPasted);
   const firsts = new Set<number>();
   if (lines) ls.reduce((at, l) => (firsts.add(at), at + l.length), 0);
   // Without lines, unheard words keep to their sentence instead.
@@ -315,7 +316,7 @@ export function alignText(heard: Word[], text: string, { lines }: { lines: boole
     out,
     anchored,
   );
-  if (!anchored.some(Boolean)) throw new Error("Metin dökümle eşleşmedi; doğru dosya ve dil mi?");
+  if (!anchored.some(Boolean)) throw new Error(T.errors.noMatch);
   fill(out, p, heard[0]?.start ?? 0);
   return { words: out, anchored };
 }
@@ -329,7 +330,7 @@ export function alignText(heard: Word[], text: string, { lines }: { lines: boole
  */
 export function tapAlign(heard: Word[], text: string, taps: number[], { lines }: { lines: boolean }): TextTiming {
   const p = parse(text, lines);
-  if (!taps.length) throw new Error("Hiç işaret konmadı.");
+  if (!taps.length) throw new Error(T.errors.noTaps);
   const out = blank(p);
   const anchored = p.words.map(() => false);
   const members: number[][] = [];

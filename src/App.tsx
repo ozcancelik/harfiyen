@@ -169,8 +169,11 @@ import {
   type TranslationLang,
 } from "./lib/translation";
 import { DEFAULT_LANG } from "./engine/languages";
-import { hasTranslation, LANG_NAMES } from "./lib/lang";
+import { hasTranslation } from "./lib/lang";
+import { LANG_NAMES } from "./i18n/langNames";
 import { DEFAULT_MODEL, modelInfo, MODELS, type ModelId } from "./models";
+import { T } from "./i18n";
+import { modelSize } from "./lib/modelText";
 
 const EMPTY_BANDS = new Float32Array(0);
 const NO_CUTS: TimeRange[] = [];
@@ -194,7 +197,7 @@ type HandleItem = DataTransferItem & {
 // Chromium's picker returns a handle, so a project can reopen the file later.
 const PICKER_TYPES = [
   {
-    description: "Video, ses, altyazı veya Harfiyen projesi",
+    description: T.app.pickerTypes,
     accept: {
       "video/*": [".mp4", ".mov", ".mkv", ".webm", ".m4v"],
       "audio/*": [".mp3", ".m4a", ".wav", ".flac", ".ogg", ".opus", ".aac"],
@@ -435,13 +438,13 @@ export function App() {
   );
   /** Why the quiet cannot be cut now; null when it can. */
   const jumpCutUnavailable = !job?.file
-    ? "Önce bir video ya da ses dosyası aç."
+    ? T.app.openMediaFirst
     : job.live
-      ? "Canlı kayıtta kullanılmaz."
+      ? T.app.notLive
       : job.status === "running"
-        ? "Yazıya döküm bitince kullanılabilir."
+        ? T.app.afterTranscribing
         : !job.words.length
-          ? "Önce yazıya dök: boşluklar transkriptten bulunur."
+          ? T.app.transcribeFirstGaps
           : null;
   /** Where the dub's voice is heard: never cut, so no line of it is cut off. */
   const dubSpans = useMemo(
@@ -611,7 +614,7 @@ export function App() {
         setPendingHandle(handle);
         setNotice(
           file && !sameMedia(p.media, file)
-            ? "Medya dosyası proje kaydedildikten sonra değişmiş görünüyor, zamanlar kayabilir."
+            ? T.app.mediaChanged
             : null,
         );
         setSettings(p.settings);
@@ -638,7 +641,7 @@ export function App() {
         punctuated.current.add(jobId);
         bind(jobId, p, file);
       } catch {
-        setNotice("Proje açılamadı.");
+        setNotice(T.app.projectFailed);
       }
     },
     [openSaved, resetBurn, load, bind],
@@ -659,7 +662,7 @@ export function App() {
   const openSubtitle = useCallback(
     async (f: File) => {
       if (job?.recording) {
-        setNotice("Kayıt sürerken altyazı açılamaz; önce kaydı durdur.");
+        setNotice(T.app.subtitleWhileRecording);
         return;
       }
       let subs: Word[];
@@ -667,7 +670,7 @@ export function App() {
         subs = parseSubtitles(await readSubtitle(f));
       } catch (e) {
         setNotice(
-          e instanceof Error ? e.message : "Altyazı dosyası okunamadı.",
+          e instanceof Error ? e.message : T.app.subtitleFailed,
         );
         return;
       }
@@ -708,10 +711,7 @@ export function App() {
       if (
         needsMedia &&
         (sameMedia(current?.media ?? null, f) ||
-          confirm(
-            `“${f.name}”, bu projenin dosyasıyla (“${current?.media?.name}”) aynı görünmüyor. ` +
-              "Yine de projeye bağlansın mı? İptal dersen yeni bir döküm başlar.",
-          ))
+          confirm(T.app.otherMedia(f.name, current?.media?.name ?? "")))
       ) {
         setNotice(null);
         setPendingHandle(null);
@@ -767,7 +767,7 @@ export function App() {
     } else {
       setPendingHandle(null);
       setNotice(
-        "Dosyaya ulaşılamadı, taşınmış ya da silinmiş olabilir. Yeniden seç.",
+        T.app.fileGone,
       );
     }
   };
@@ -792,7 +792,7 @@ export function App() {
     if (
       worked >= LONG_JOB_SEC &&
       !confirm(
-        `Yazıya dökme iptal edilsin mi? Şimdiye kadar dökülen ${fmtDuration(job.decoded)} silinir, proje kaydedilmez.`,
+        T.app.confirmDiscard(fmtDuration(job.decoded)),
       )
     ) {
       return;
@@ -1138,11 +1138,11 @@ export function App() {
   );
   /** Why the speakers cannot be told apart now; null when they can. */
   const speakersUnavailable = !job?.file
-    ? "Önce bir video ya da ses dosyası aç."
+    ? T.app.openMediaFirst
     : job.status === "running"
-      ? "Yazıya döküm bitince kullanılabilir."
+      ? T.app.afterTranscribing
       : !job.words.length
-        ? "Önce yazıya dök: konuşmacılar kelimelerin zamanından ayrılır."
+        ? T.app.transcribeFirstSpeakers
         : null;
   const runSpeakers = (count: number | undefined) => {
     if (!job?.file) return;
@@ -1198,7 +1198,7 @@ export function App() {
       dubProject.current = current?.id ?? null;
       dubber.dub(source, 0, 0, voice, true, (r) => {
         const { peaks, bands, loudness } = dubMetrics(r.clips, r.duration);
-        const file = new File([r.wav], "Metin seslendirme.wav", {
+        const file = new File([r.wav], T.player.textDubFile, {
           type: "audio/wav",
         });
         const opts = optionsFor(method, langChoice);
@@ -1277,9 +1277,9 @@ export function App() {
   const canAlign = editable && !translated && !isTts;
   /** Why Whisper cannot look for the words in the audio ("Sesle ince ayar"), or null. */
   const refineIssue = !job?.file
-    ? "Bu projede ses dosyası yok."
+    ? T.app.noAudioFile
     : modelInfo(model).engine !== "whisper"
-      ? "Whisper gerekir: model menüsünden Whisper'ı seç (döküm yeniden yapılmaz)."
+      ? T.app.needsWhisper
       : null;
   // Whisper answers later: the transcript must still be the one it was asked about.
   const latestWords = useRef(words);
@@ -1305,7 +1305,7 @@ export function App() {
           })),
         );
         if (latestWords.current !== words)
-          return "Transkript bu sırada değişti; yeniden hizala.";
+          return T.app.transcriptChanged;
         next = applySpans(timing, spans, found);
       }
       commitWords(next);
@@ -1347,14 +1347,14 @@ export function App() {
   // Why GPU-only models cannot run here, if they cannot.
   const gpuReason =
     provider === "wasm"
-      ? "İşlemci (WASM) seçili; bu model ekran kartı gerektirir."
+      ? T.app.cpuChosen
       : !("gpu" in navigator)
-        ? "Bu tarayıcı WebGPU desteklemiyor."
+        ? T.app.noWebGpu
         : engine.phase === "ready" &&
             engine.provider === "wasm" &&
             !chosen.gpuOnly &&
             !chosen.cpuOnly
-          ? (engine.fallbackReason ?? "Ekran kartı kullanılamıyor.")
+          ? (engine.fallbackReason ?? T.app.noGpu)
           : null;
   /** Why the chosen model cannot transcribe the video's language, if it cannot. */
   const langIssue = langProblem(
@@ -1688,19 +1688,19 @@ export function App() {
 
   const title = current
     ? projectTitle(current)
-    : (job?.file?.name ?? (job?.live ? "Canlı kayıt" : ""));
+    : (job?.file?.name ?? (job?.live ? T.app2.liveRecording : ""));
   const name = current
     ? projectTitle(current)
     : job?.file
       ? baseName(job.file.name)
-      : "canli-kayit";
+      : T.app2.liveFileName;
   /** Exports of the translation say so in their name. */
   const exportName = translated ? `${name}.${lang}` : name;
   /** The exported video's name says what is in it: captions, or a dub without them. */
   const videoSuffix = !settings.hidden
-    ? ".altyazili.mp4"
+    ? T.app2.captionsSuffix
     : dubbing
-      ? ".seslendirme.mp4"
+      ? T.app2.dubSuffix
       : ".mp4";
   const dubOverflow = dub?.overflow ?? null;
   /** The trim, lengthened past the end so the last line of the dub fits; null when there is no more video. */
@@ -1719,7 +1719,7 @@ export function App() {
   // Only models that stream (seda) can transcribe the microphone.
   const micBlocked = chosen.live
     ? null
-    : `Canlı kayıt ${chosen.name} ile yapılamaz; mikrofon için üst çubuktan ${modelInfo(DEFAULT_MODEL).name}'yı seç.`;
+    : T.app2.micBlocked(chosen.name, modelInfo(DEFAULT_MODEL).name);
   // A finished transcript made in another language than the one chosen now.
   const otherLang =
     !!job &&
@@ -1765,7 +1765,7 @@ export function App() {
     if (fallback) {
       setModel(fallback.id);
       setNotice(
-        `Çevrimdışısın; bu tarayıcıda hazır olan ${fallback.name} modeline geçildi.`,
+        T.app2.offlineSwitched(fallback.name),
       );
     }
   }, [
@@ -1782,10 +1782,10 @@ export function App() {
     engine,
     onChange: setProvider,
     cpuUnavailable: chosen.gpuOnly
-      ? `${chosen.name} işlemcide çalışmaz; önce Seda'ya geç.`
+      ? T.app2.gpuOnlyModel(chosen.name)
       : null,
     gpuUnavailable: chosen.cpuOnly
-      ? `${chosen.name} yalnızca işlemcide çalışır.`
+      ? T.app2.cpuOnlyModel(chosen.name)
       : null,
     locked: engineBusy,
   };
@@ -1852,16 +1852,16 @@ export function App() {
           href="https://github.com/ozcancelik/harfiyen/blob/main/CHANGELOG.md"
           target="_blank"
           rel="noopener noreferrer"
-          title="Bu sürümde neler var"
+          title={T.shell.whatsNew}
         >
           v{__APP_VERSION__}
         </a>
         <button
           className={toolbarButton({ compact: true })}
           onClick={pickFile}
-          title="Dosya aç"
+          title={T.shell.openFile}
         >
-          <IconOpen /> <TbLabel>Dosya aç</TbLabel>
+          <IconOpen /> <TbLabel>{T.shell.openFile}</TbLabel>
         </button>
         <ProjectsMenu
           projects={saved}
@@ -1930,17 +1930,17 @@ export function App() {
         <button
           className={`${toolbarButton({ compact: true })} max-[480px]:hidden`}
           onClick={() => setSettingsOpen(true)}
-          title="Ayarlar"
+          title={T.common.settings}
         >
-          <IconSettings /> <TbLabel>Ayarlar</TbLabel>
+          <IconSettings /> <TbLabel>{T.common.settings}</TbLabel>
         </button>
         <a
           className={`${toolbarButton({ compact: true })} max-[480px]:hidden`}
           href="https://github.com/ozcancelik/harfiyen"
           target="_blank"
           rel="noopener noreferrer"
-          title="GitHub'da yıldızla"
-          aria-label="GitHub'da yıldızla"
+          title={T.shell.star}
+          aria-label={T.shell.star}
         >
           <IconGitHub />{" "}
           {stars !== null ? (
@@ -1962,16 +1962,16 @@ export function App() {
           />
         </div>
       </header>
-      <Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <Settings open={settingsOpen} onClose={() => setSettingsOpen(false)} busy={engineBusy} />
 
       <div className="grid min-h-0 grid-cols-[minmax(260px,340px)_minmax(0,1fr)_312px] max-[1100px]:grid-cols-[minmax(220px,280px)_minmax(0,1fr)_280px] max-[860px]:contents">
-        <Pane side="left" label="Transkript">
+        <Pane side="left" label={T.shell.transcript}>
           <PaneHead>
-            <PaneTitle>Transkript</PaneTitle>
+            <PaneTitle>{T.shell.transcript}</PaneTitle>
             {!translation && job && (
               <span
                 className="mr-auto rounded-sm bg-well px-1.5 py-0.5 text-[10.5px] font-semibold tracking-[0.02em] text-fg-3"
-                title={`${LANG_NAMES[sourceLang]} transkript`}
+                title={T.shell.transcriptOf(LANG_NAMES[sourceLang])}
               >
                 {sourceLang.toUpperCase()}
               </span>
@@ -1980,18 +1980,18 @@ export function App() {
               <span
                 className="mr-auto -my-1 flex gap-0.5 rounded-md border border-line-soft bg-well p-0.5"
                 role="group"
-                aria-label="Gösterilen dil"
+                aria-label={T.shell.shownLang}
               >
                 {[
                   {
                     en: false,
                     label: sourceLang.toUpperCase(),
-                    title: `${LANG_NAMES[sourceLang]} transkript`,
+                    title: T.shell.transcriptOf(LANG_NAMES[sourceLang]),
                   },
                   {
                     en: true,
                     label: translation.lang.toUpperCase(),
-                    title: `${LANG_NAMES[translation.lang]} çeviri`,
+                    title: T.shell.translationOf(LANG_NAMES[translation.lang]),
                   },
                 ].map((o) => (
                   <button
@@ -2008,7 +2008,7 @@ export function App() {
               </span>
             )}
             {job && liveWords.length > 0 && (
-              <PaneMeta>{liveWords.length} kelime</PaneMeta>
+              <PaneMeta>{T.status.words(liveWords.length)}</PaneMeta>
             )}
             {(canUndo || editable) && (
               <span className="-my-1 -mr-1 flex gap-0.5 self-center">
@@ -2017,8 +2017,8 @@ export function App() {
                     className={aligning ? "bg-line text-fg" : ""}
                     onClick={() => setAligning(!aligning)}
                     aria-pressed={aligning}
-                    title="Metni sese hizala: şarkı sözü, konuşma metni ya da şiir yapıştır"
-                    aria-label="Metni sese hizala"
+                    title={T.shell.alignTip}
+                    aria-label={T.shell.alignLabel}
                   >
                     <IconAlignText />
                   </IconButton>
@@ -2028,8 +2028,8 @@ export function App() {
                     className={found ? "bg-line text-fg" : ""}
                     onClick={found ? closeFind : showFind}
                     aria-pressed={!!found}
-                    title="Bul ve değiştir (⌘F)"
-                    aria-label="Bul ve değiştir"
+                    title={T.shell.findTip}
+                    aria-label={T.shell.findLabel}
                   >
                     <IconSearch />
                   </IconButton>
@@ -2037,8 +2037,8 @@ export function App() {
                 {canUndo && (
                   <IconButton
                     onClick={undo}
-                    title="Geri al (⌘Z)"
-                    aria-label="Son düzenlemeyi geri al"
+                    title={T.shell.undoTip}
+                    aria-label={T.shell.undoLabel}
                   >
                     <IconUndo />
                   </IconButton>
@@ -2070,8 +2070,7 @@ export function App() {
           {(otherModel || otherLang) && job && (
             <div className="flex flex-none items-center gap-2.5 border-b border-line-soft bg-cini-wash px-3.5 py-2 text-[12px] text-fg-2">
               <span className="min-w-0 flex-1">
-                Bu döküm {modelInfo(job.model).name} ile
-                {otherLang && `, ${LANG_NAMES[sourceLang]} olarak`} yapıldı.
+                {T.shell.madeWith(modelInfo(job.model).name, otherLang ? LANG_NAMES[sourceLang] : null)}
               </span>
               <Button
                 variant="primary"
@@ -2080,8 +2079,7 @@ export function App() {
                 title={langIssue ?? undefined}
                 onClick={transcribeJob}
               >
-                {chosen.name} ile {otherLang && `${LANG_NAMES[videoLang]} `}
-                yeniden dök
+                {T.shell.redoWith(chosen.name, otherLang ? LANG_NAMES[videoLang] : null)}
               </Button>
             </div>
           )}
@@ -2090,14 +2088,14 @@ export function App() {
               <div className="grid gap-3 px-3.5 py-4">
                 <p className="m-0 text-[12.5px] leading-[1.6] text-fg-2">
                   {job.file
-                    ? "Yazıya dökmeden önce istersen kadrajı ayarla ve kullanacağın bölümü seç: zaman çizelgesinin sonundaki Kes düğmesine bas, iki ucu sürükle ve Tamam de (oynatırken I ve O tuşları da olur). Yalnızca seçili bölüm dökülür."
-                    : "Bu proje henüz yazıya dökülmedi. Önce medya dosyasını seç."}
+                    ? T.shell.beforeTranscribing
+                    : T.shell.notTranscribed}
                 </p>
                 {job.file && (
                   <p className="m-0 text-[12px] text-fg-3 tabular-nums">
                     {trim
-                      ? `Seçili bölüm ${clock(trim.start)} – ${clock(trim.end)}, ${fmtDuration(trim.end - trim.start)}`
-                      : `Dosyanın tamamı${player.duration ? `, ${fmtDuration(player.duration)}` : ""}`}
+                      ? T.shell.selectedPart(clock(trim.start), clock(trim.end), fmtDuration(trim.end - trim.start))
+                      : T.shell.wholeFile(player.duration ? fmtDuration(player.duration) : null)}
                   </p>
                 )}
                 {job.file && (
@@ -2114,7 +2112,7 @@ export function App() {
                   disabled={!job.file || !!langIssue}
                   onClick={transcribeJob}
                 >
-                  {trim ? "Seçili bölümü yazıya dök" : "Yazıya dök"}
+                  {trim ? T.shell.transcribePart : T.shell.transcribe}
                 </Button>
               </div>
             ) : job ? (
@@ -2152,8 +2150,7 @@ export function App() {
               />
             ) : (
               <EmptyNote>
-                Bir dosya açtığında konuşmalar burada, zaman kodlarıyla birlikte
-                belirir.
+                {T.shell.emptyTranscript}
               </EmptyNote>
             )}
           </PaneBody>
@@ -2184,24 +2181,24 @@ export function App() {
             liveLevels={liveLevels}
             notice={
               badCodec &&
-              `Bu video ${badCodec} ile kodlanmış ve bu tarayıcı onu oynatamıyor. Chrome'da açabilir ya da videoyu H.264 olarak kaydedip yükleyebilirsin. Yazıya döküm ve altyazı dosyaları bundan etkilenmez.`
+              T.welcome.badCodec(badCodec)
             }
           >
             {needsMedia ? (
               <Dropzone
                 title={
                   dragging
-                    ? "Bırak, bağlayalım"
+                    ? T.welcome.dropToLink
                     : pendingHandle
-                      ? "Video hazır, bir tık kaldı"
-                      : "Medya dosyasını seç"
+                      ? T.welcome.oneClickLeft
+                      : T.welcome.pickMedia
                 }
                 text={
                   pendingHandle
-                    ? "Transkript ve stil geri yüklendi. Tarayıcı, kayıtlı dosyayı yeniden açmak için senin onayını istiyor."
+                    ? T.welcome.restoredAsk
                     : current?.media
-                      ? "Transkript ve stil geri yüklendi. Oynatmak ve altyazılı video oluşturmak için dosyayı yeniden seç; kelime zamanları korunur."
-                      : "Altyazı yüklendi. Oynatmak ve altyazılı video oluşturmak için video ya da ses dosyasını seç."
+                      ? T.welcome.restoredPick
+                      : T.welcome.subtitlesLoaded
                 }
                 actions={
                   pendingHandle ? (
@@ -2213,10 +2210,10 @@ export function App() {
                         onClick={allowHandle}
                         title={pendingHandle.name}
                       >
-                        “{pendingHandle.name}” dosyasını aç
+                        {T.welcome.openNamed(pendingHandle.name)}
                       </Button>
                       <Button size="lg" className={DROP_BTN} onClick={pickFile}>
-                        Başka dosya seç
+                        {T.welcome.pickOther}
                       </Button>
                     </>
                   ) : (
@@ -2228,19 +2225,19 @@ export function App() {
                       title={current?.media?.name}
                     >
                       {current?.media
-                        ? `“${current.media.name}” dosyasını seç`
-                        : "Dosyayı seç"}
+                        ? T.welcome.pickNamed(current.media.name)
+                        : T.welcome.pickFile}
                     </Button>
                   )
                 }
-                fine="Dosyayı pencereye de sürükleyebilirsin."
+                fine={T.welcome.dragToo}
               />
             ) : (
               <Dropzone
                 title={
-                  dragging ? "Bırak, başlayalım" : "Video ya da ses dosyası aç"
+                  dragging ? T.welcome.dropToStart : T.welcome.openMedia
                 }
-                text="Konuşmayı yazıya döker, çevirir, seslendirir ve altyazıyı videonun içine yazar. Türkçe ve İngilizce desteklenir. Her şey bu bilgisayarda, ekran kartında çalışır; dosyan hiçbir yere gönderilmez."
+                text={T.welcome.intro}
                 actions={
                   <>
                     <Button
@@ -2249,16 +2246,16 @@ export function App() {
                       className={DROP_BTN}
                       onClick={pickFile}
                     >
-                      Dosya aç
+                      {T.welcome.openFile}
                     </Button>
                     {liveWaiting ? (
                       <Button
                         size="lg"
                         className={DROP_BTN}
                         onClick={stopLive}
-                        title="Kayıt beklemesini iptal et"
+                        title={T.record.cancelWaiting}
                       >
-                        Model hazırlanıyor, iptal et
+                        {T.welcome.cancelWaiting}
                       </Button>
                     ) : (
                       <Button
@@ -2268,7 +2265,7 @@ export function App() {
                         disabled={!!micBlocked}
                         title={micBlocked ?? undefined}
                       >
-                        <IconMic /> Mikrofonla başla
+                        <IconMic /> {T.welcome.startMic}
                       </Button>
                     )}
                     <Button
@@ -2276,55 +2273,46 @@ export function App() {
                       className={DROP_BTN}
                       onClick={openTextDub}
                     >
-                      <IconSound /> Metin seslendir
+                      <IconSound /> {T.welcome.speakText}
                     </Button>
                   </>
                 }
                 fine={
                   <>
-                    Dosyayı pencereye sürükleyebilirsin: MP4, MOV, MKV, WebM,
-                    MP3, M4A, WAV, FLAC, OGG; altyazı için SRT ve VTT.{" "}
+                    {T.welcome.formats}{" "}
                     {cachedModels.has(model) ? (
-                      <>
-                        {chosen.name} modeli bu tarayıcıda hazır; internet
-                        olmadan da çalışır.
-                      </>
+                      <>{T.welcome.modelReady(chosen.name)}</>
                     ) : offline ? (
-                      <>
-                        Çevrimdışısın ve {chosen.name} modeli henüz
-                        indirilmemiş. Modeller bir kez indirildikten sonra
-                        internet olmadan çalışır.
-                      </>
+                      <>{T.welcome.offlineMissing(chosen.name)}</>
                     ) : (
                       <>
-                        İlk kullanımda yaklaşık {chosen.size} model (
-                        {chosen.name}) indirilir ve saklanır.
+                        {T.welcome.firstDownload(modelSize(chosen), chosen.name)}
                         {engine.phase === "idle" && (
                           <>
                             {" "}
                             <LinkButton onClick={prepare}>
-                              Şimdi indir
+                              {T.welcome.downloadNow}
                             </LinkButton>
                           </>
                         )}
                       </>
                     )}{" "}
-                    Claude Code ya da Codex'ten kullanmak istersen{" "}
+                    {T.welcome.mcpBefore}{" "}
                     <a
                       className="text-wave-played underline underline-offset-[0.18em]"
                       href="https://harfiyen.dev/mcp/"
                       target="_blank"
                       rel="noopener noreferrer"
                     >
-                      MCP sunucusu
-                    </a>{" "}
-                    da var.
+                      {T.welcome.mcpLink}
+                    </a>
+                    {T.welcome.mcpAfter === "." ? "." : ` ${T.welcome.mcpAfter}`}
                   </>
                 }
               >
                 {!job && saved.length > 0 && (
                   <div className="mt-2.5 grid w-full gap-0.5 border-t border-line pt-3 text-left">
-                    <MenuTitle>Son projeler</MenuTitle>
+                    <MenuTitle>{T.projects.recent}</MenuTitle>
                     <ProjectList
                       projects={saved}
                       onOpen={openProject}
@@ -2374,7 +2362,7 @@ export function App() {
             player.seek(dubOverflow.start);
           }}
           onExtendTrim={longerTrim && (() => changeTrim(longerTrim))}
-          dubName={`${voice.lang === "tr" ? name : `${name}.${voice.lang}`}.seslendirme.wav`}
+          dubName={`${voice.lang === "tr" ? name : `${name}.${voice.lang}`}${T.player.dubWavSuffix}`}
           voice={voice}
           onVoice={setVoice}
           preview={dubber.preview}
@@ -2457,7 +2445,7 @@ export function App() {
           className={TP_BTN}
           onClick={player.toggle}
           disabled={!job || job.recording}
-          aria-label={player.playing ? "Duraklat" : "Oynat"}
+          aria-label={player.playing ? T.viewer.pause : T.viewer.play}
         >
           {player.playing ? <IconPause /> : <IconPlay />}
         </button>
@@ -2478,7 +2466,7 @@ export function App() {
             }}
             disabled={!job || job.recording}
             aria-label={
-              player.muted || player.volume === 0 ? "Sesi aç" : "Sesi kapat"
+              player.muted || player.volume === 0 ? T.player.unmute : T.player.mute
             }
           >
             {player.muted || player.volume === 0 ? (
@@ -2497,7 +2485,7 @@ export function App() {
                   max={1}
                   step={0.01}
                   value={player.muted ? 0 : player.volume}
-                  aria-label="Ses düzeyi"
+                  aria-label={T.player.volume}
                   title={`Ses: %${Math.round((player.muted ? 0 : player.volume) * 100)}`}
                   onChange={(e) => player.setVolume(Number(e.target.value))}
                 />
@@ -2534,16 +2522,16 @@ export function App() {
               <span className="col-start-1 row-start-1">
                 {trimDraft && !draftWhole
                   ? `${clock(trimDraft.start)} – ${clock(trimDraft.end)}, ${fmtDuration(trimDraft.end - trimDraft.start)}`
-                  : "Tamamı"}
+                  : T.player.whole}
               </span>
             </span>
             {/* Always there, so the timeline keeps its width while a handle is dragged. */}
             <Button onClick={() => setTrimDraft(null)} disabled={draftWhole}>
-              Sıfırla
+              {T.player.reset}
             </Button>
-            <Button onClick={() => setTrimming(false)}>Vazgeç</Button>
+            <Button onClick={() => setTrimming(false)}>{T.common.cancel}</Button>
             <Button variant="primary" onClick={finishTrimming}>
-              Tamam
+              {T.player.done}
             </Button>
           </div>
         ) : (
@@ -2553,11 +2541,11 @@ export function App() {
               className={`${TP_BTN} relative ml-1`}
               onClick={startTrimming}
               disabled={trimLocked}
-              aria-label="Kes"
+              aria-label={T.player.trim}
               title={
                 trim
-                  ? `Kesilen bölüm ${clock(trim.start)} – ${clock(trim.end)}; değiştirmek için tıkla`
-                  : "Kes: videonun kullanılacak bölümünü seç (I ve O tuşları da olur)"
+                  ? T.player.trimmed(clock(trim.start), clock(trim.end))
+                  : T.player.trimTip
               }
             >
               <IconScissors />

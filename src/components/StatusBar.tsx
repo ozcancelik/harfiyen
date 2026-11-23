@@ -2,6 +2,7 @@ import { clock, duration as fmtDuration, megabytes, remaining } from "../lib/for
 import type { BurnState } from "../lib/useBurner";
 import { isContinued, type EngineState, type Job, type PunctState } from "../lib/useTranscriber";
 import { Meter, RecDot } from "./Indicators";
+import { T } from "../i18n";
 
 const ITEM =
   "inline-flex min-w-0 items-center gap-[7px] overflow-hidden text-ellipsis tabular-nums [font-feature-settings:'tnum'_1]";
@@ -11,18 +12,18 @@ const DIM = "text-fg-3";
 function EngineItem({ engine }: { engine: EngineState }) {
   switch (engine.phase) {
     case "idle":
-      return <span className={ITEM}>Model ilk dosyada indirilecek</span>;
+      return <span className={ITEM}>{T.status.modelOnFirstFile}</span>;
     case "downloading": {
       const pct = engine.total ? engine.loaded / engine.total : 0;
       return (
         <span className={ITEM} role="status">
-          {engine.fromCache ? "Model önbellekten açılıyor" : `Model indiriliyor ${megabytes(engine.loaded)} / ${megabytes(engine.total)} MB`}
+          {engine.fromCache ? T.status.modelFromCache : T.status.modelDownloading(megabytes(engine.loaded), megabytes(engine.total))}
           <Meter value={pct} />
         </span>
       );
     }
     case "compiling":
-      return <span className={ITEM}>Model hazırlanıyor</span>;
+      return <span className={ITEM}>{T.status.modelCompiling}</span>;
     case "ready":
       return (
         <span className={ITEM} title={engine.gpu ?? engine.fallbackReason ?? undefined}>
@@ -34,7 +35,7 @@ function EngineItem({ engine }: { engine: EngineState }) {
             }`}
             aria-hidden
           />
-          {engine.provider === "webgpu" ? "WebGPU" : "İşlemci (WASM)"}
+          {engine.provider === "webgpu" ? "WebGPU" : T.status.cpu}
           {engine.gpu && <span className={DIM}>{engine.gpu}</span>}
           {engine.provider === "wasm" && engine.fallbackReason && <span className={DIM}>{engine.fallbackReason}</span>}
         </span>
@@ -42,7 +43,7 @@ function EngineItem({ engine }: { engine: EngineState }) {
     case "error":
       return (
         <span className={ERROR} role="alert">
-          Model yüklenemedi: {engine.message}
+          {T.status.modelFailed} {engine.message}
         </span>
       );
   }
@@ -50,27 +51,27 @@ function EngineItem({ engine }: { engine: EngineState }) {
 
 function JobItem({ job, engine, liveWaiting }: { job: Job | null; engine: EngineState; liveWaiting: boolean }) {
   // The model progress is on the right; the job itself has not started yet.
-  if (liveWaiting) return <span className={ITEM} role="status">Model hazır olunca kayıt başlayacak</span>;
+  if (liveWaiting) return <span className={ITEM} role="status">{T.status.recordWhenReady}</span>;
   if (!job) return null;
   if (job.status === "running" && !job.live && engine.phase !== "ready" && engine.phase !== "error") {
-    return <span className={ITEM} role="status">Model hazır olunca yazıya dökme başlayacak</span>;
+    return <span className={ITEM} role="status">{T.status.transcribeWhenReady}</span>;
   }
   if (job.live && job.status === "running") {
     return (
       <span className={ITEM} role="status">
         {job.recording ? (
           <>
-            <RecDot /> Dinleniyor, {clock(job.decoded)} yazıya döküldü
+            <RecDot /> {T.status.listening(clock(job.decoded))}
           </>
         ) : (
-          "Son kelimeler yazılıyor"
+          T.status.lastWords
         )}
       </span>
     );
   }
   switch (job.status) {
     case "idle":
-      return <span className={ITEM}>Yazıya dökülmeyi bekliyor</span>;
+      return <span className={ITEM}>{T.status.waiting}</span>;
     case "running": {
       // Of the range being transcribed, or of the whole file.
       const from = job.range?.start ?? 0;
@@ -78,29 +79,31 @@ function JobItem({ job, engine, liveWaiting }: { job: Job | null; engine: Engine
       const pct = to ? Math.min(99, Math.max(0, Math.floor(((job.decoded - from) / (to - from)) * 100))) : 0;
       return (
         <span className={ITEM} role="status">
-          Yazıya dökülüyor %{pct}
+          {T.status.transcribing(pct)}
           <Meter value={pct / 100} />
-          {job.speed > 0.5 && <span className={DIM}>{job.speed.toFixed(1)}× hız</span>}
+          {job.speed > 0.5 && <span className={DIM}>{T.status.speed(job.speed.toFixed(1))}</span>}
         </span>
       );
     }
     case "done":
       return (
         <span className={ITEM}>
-          {job.words.length} kelime
+          {T.status.words(job.words.length)}
           <span className={DIM}>
             {job.imported === "tts"
-              ? `yapay ses, ${fmtDuration(job.duration ?? job.decoded)}, ${fmtDuration(job.elapsed ?? 0)} içinde`
+              ? T.status.tts(fmtDuration(job.duration ?? job.decoded), fmtDuration(job.elapsed ?? 0))
               : job.imported
-                ? `${job.imported} altyazısından`
-                : `${fmtDuration(job.range ? job.range.end - job.range.start : (job.duration ?? job.decoded))} ${
-                    job.range ? "bölüm" : "kayıt"
-                  }, ${fmtDuration(job.elapsed ?? 0)} içinde`}
+                ? T.status.fromSubtitles(job.imported)
+                : T.status.transcribed(
+                    fmtDuration(job.range ? job.range.end - job.range.start : (job.duration ?? job.decoded)),
+                    !!job.range,
+                    fmtDuration(job.elapsed ?? 0),
+                  )}
           </span>
         </span>
       );
     case "cancelled":
-      return <span className={ITEM}>Durduruldu, {clock(job.decoded)} konumuna kadar yazıya döküldü</span>;
+      return <span className={ITEM}>{T.status.stoppedAt(clock(job.decoded))}</span>;
     case "error":
       return (
         <span className={ERROR} role="alert">
@@ -115,7 +118,7 @@ function PunctItem({ punct }: { punct: PunctState }) {
   if (punct.phase === "error") {
     return (
       <span className={ERROR} role="alert">
-        Noktalama eklenemedi: {punct.message}
+        {T.status.punctFailed} {punct.message}
       </span>
     );
   }
@@ -123,8 +126,8 @@ function PunctItem({ punct }: { punct: PunctState }) {
   return (
     <span className={ITEM} role="status">
       {punct.phase === "download"
-        ? `Noktalama modeli indiriliyor ${megabytes(punct.done)} / ${megabytes(punct.total)} MB`
-        : "Noktalama ekleniyor"}
+        ? T.status.punctDownloading(megabytes(punct.done), megabytes(punct.total))
+        : T.status.punctuating}
       <Meter value={pct} />
     </span>
   );
@@ -134,8 +137,8 @@ function BurnItem({ burn }: { burn: BurnState }) {
   if (burn.status !== "running") return null;
   return (
     <span className={ITEM} role="status">
-      Video oluşturuluyor %{Math.floor(burn.progress * 100)}
-      {burn.remaining !== null && `, ${remaining(burn.remaining)} kaldı`}
+      {T.status.rendering(Math.floor(burn.progress * 100))}
+      {burn.remaining !== null && T.status.left(remaining(burn.remaining))}
       <Meter value={burn.progress} />
     </span>
   );
@@ -180,20 +183,20 @@ export function StatusBar({
       <JobItem job={job} engine={engine} liveWaiting={liveWaiting} />
       {transcribing && (
         <span className="inline-flex flex-none gap-1.5">
-          <button type="button" className={ACTION} title="Şimdiye kadar dökülen kısım proje olarak kalır" onClick={onStop}>
-            Durdur
+          <button type="button" className={ACTION} title={T.status.stopTip} onClick={onStop}>
+            {T.status.stop}
           </button>
           {/* A continued job is already saved as a project: only stopping makes sense. */}
           {!isContinued(job) && (
-            <button type="button" className={ACTION} title="Yanlış dosya mı? Döküm silinir, proje kaydedilmez" onClick={onDiscard}>
-              İptal
+            <button type="button" className={ACTION} title={T.status.discardTip} onClick={onDiscard}>
+              {T.status.discard}
             </button>
           )}
         </span>
       )}
       {onResume && (
-        <button type="button" className={`${ACTION} flex-none`} title="Kaldığı yerden yazıya dökmeye devam et" onClick={onResume}>
-          Devam et
+        <button type="button" className={`${ACTION} flex-none`} title={T.status.resumeTip} onClick={onResume}>
+          {T.status.resume}
         </button>
       )}
       <PunctItem punct={punct} />

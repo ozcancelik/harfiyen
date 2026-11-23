@@ -3,13 +3,14 @@
 // of the caption settings (LogoSettings).
 
 import { imageStore } from "./storedImage";
+import { T } from "../i18n";
 
 const store = imageStore("logo", {
   // Sharp at 4K at the largest logo size.
   raster: 1024,
   maxBytes: 10 * 1024 * 1024,
-  tooBig: "Logo dosyası çok büyük (10 MB üstü).",
-  unreadable: "Bu dosya resim olarak açılamadı (PNG, SVG, WebP ya da JPEG olmalı).",
+  tooBig: T.errors.logoTooBig,
+  unreadable: T.errors.notLogo,
 });
 
 /** The logo, null when there is none; `ready` once storage has been read. */

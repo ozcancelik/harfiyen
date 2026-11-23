@@ -5,6 +5,7 @@ import type { SpeechLang } from "../engine";
 import { isMtLang } from "../engine/languages";
 import { mtRoute } from "../models";
 import { placeTranslation, sourceKey, splitSentences, type Translation, type TranslationLang } from "./translation";
+import { T, tellWorkerLocale } from "../i18n";
 
 export type TranslateState =
   | { status: "idle" }
@@ -16,12 +17,12 @@ export type TranslateState =
 export function translateProgress(s: TranslateState): { label: string; value: number } | null {
   if (s.status === "download") {
     const value = s.loaded / (s.total || 1);
-    return { label: `Çeviri modeli indiriliyor %${Math.floor(value * 100)}`, value };
+    return { label: T.errors.mtDownloading(Math.floor(value * 100)), value };
   }
   if (s.status === "running") {
     return s.done
-      ? { label: `Çevriliyor ${s.done} / ${s.total}`, value: s.done / s.total }
-      : { label: "Çeviri modeli hazırlanıyor", value: 0 };
+      ? { label: T.errors.translating(s.done, s.total), value: s.done / s.total }
+      : { label: T.errors.mtPreparing, value: 0 };
   }
   return null;
 }
@@ -40,6 +41,7 @@ export function useTranslator() {
   const ensureWorker = useCallback(() => {
     if (worker.current) return worker.current;
     const w = new Worker(new URL("../worker/mt.worker.ts", import.meta.url), { type: "module" });
+    tellWorkerLocale(w);
     w.onmessage = (ev: MessageEvent<FromMt>) => {
       const m = ev.data;
       if (m.jobId !== jobId.current) return;

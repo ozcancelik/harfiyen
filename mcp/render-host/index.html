@@ -1,11 +1,17 @@
 <!doctype html>
-<html>
+<html lang="tr">
   <head>
     <meta charset="utf-8" />
     <link rel="icon" href="data:," />
     <title>Harfiyen render host</title>
   </head>
   <body>
+    <!-- The MCP speaks Turkish: its messages, and the app code it runs here, stay in Turkish whatever Chrome's language. -->
+    <script>
+      try {
+        localStorage.setItem("harfiyen.locale", "tr");
+      } catch {}
+    </script>
     <script type="module" src="./host.ts"></script>
   </body>
 </html>

@@ -8,6 +8,7 @@
 import { useSyncExternalStore } from "react";
 import { deleteFont, listFonts, saveFont, stripExt } from "../lib/projectStore";
 import { addUserFont, removeUserFont, waitForUserFonts, type UserFont, type UserFontId } from "./fonts";
+import { T } from "../i18n";
 
 const TURKISH = "çÇğĞıİöÖşŞüÜ";
 /** Font files above this are refused: every export copies the file to the worker. */
@@ -42,7 +43,7 @@ export const userFontById = (id: string) => state.fonts.find((f) => f.id === id)
 
 /** Check, store and register a font file. Throws with a message for the user. */
 export async function addFontFile(file: File): Promise<UserFont> {
-  if (file.size > MAX_BYTES) throw new Error("Yazı tipi dosyası çok büyük (20 MB üstü).");
+  if (file.size > MAX_BYTES) throw new Error(T.errors.fontTooBig);
   const data = await file.arrayBuffer();
   const font: UserFont = {
     id: `user:${crypto.randomUUID()}`,
@@ -72,7 +73,7 @@ async function inspect(data: ArrayBuffer): Promise<Pick<UserFont, "capsOnly" | "
   try {
     await face.load();
   } catch {
-    throw new Error("Bu dosya yazı tipi olarak açılamadı (TTF, OTF, WOFF veya WOFF2 olmalı).");
+    throw new Error(T.errors.notFont);
   }
   document.fonts.add(face);
   try {
@@ -86,7 +87,7 @@ async function inspect(data: ArrayBuffer): Promise<Pick<UserFont, "capsOnly" | "
           return ctx.measureText(c).width;
         }),
       ).size === 1;
-    if (![..."aeiAEI"].every(has)) throw new Error("Bu yazı tipinde Latin harfleri yok.");
+    if (![..."aeiAEI"].every(has)) throw new Error(T.errors.noLatin);
     return { capsOnly: !dotted(ctx, family), missing: [...TURKISH].filter((c) => !has(c)).join(""), weightRange: weights(ctx, family) };
   } finally {
     document.fonts.delete(face);

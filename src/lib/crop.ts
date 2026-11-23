@@ -5,6 +5,7 @@
 // displayed picture (after rotation), so it survives a smaller export size
 // and a relinked file; turned into pixels only for the export.
 
+
 /** A fixed shape, or "free" for any. */
 export type Aspect = "free" | "9:16" | "4:5" | "1:1" | "16:9";
 type Fixed = Exclude<Aspect, "free">;
@@ -44,12 +45,13 @@ export interface Placement {
   backdrop: Backdrop | null;
 }
 
-export const ASPECTS: { value: Aspect; label: string; title: string }[] = [
-  { value: "free", label: "Serbest", title: "Serbest: köşelerden ve kenarlardan istediğin gibi" },
-  { value: "9:16", label: "9:16", title: "Dikey: Reels, Shorts, TikTok" },
-  { value: "4:5", label: "4:5", title: "Instagram gönderisi" },
-  { value: "1:1", label: "1:1", title: "Kare" },
-  { value: "16:9", label: "16:9", title: "Yatay: YouTube" },
+/** The shapes, in the picker's order; their names are the interface's (T.crop.aspects). */
+export const ASPECTS: { value: Aspect }[] = [
+  { value: "free" },
+  { value: "9:16" },
+  { value: "4:5" },
+  { value: "1:1" },
+  { value: "16:9" },
 ];
 
 /** Width over height. */

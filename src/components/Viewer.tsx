@@ -22,6 +22,7 @@ import type { LogoLayer } from "../render/logoLayer";
 import { CropOverlay } from "./CropOverlay";
 import { IconCollapse, IconCrop, IconExpand, IconPause, IconPlay } from "./icons";
 import { RecDot } from "./Indicators";
+import { T } from "../i18n";
 
 /** The media element only decodes; the picture is drawn on the canvas. */
 const MEDIA = "pointer-events-none absolute size-px opacity-0";
@@ -505,10 +506,10 @@ export function Viewer({
       )}
       {live ? (
         <>
-          <canvas ref={canvas} className={canvasClass} aria-label="Canlı altyazı" />
+          <canvas ref={canvas} className={canvasClass} aria-label={T.viewer.liveCaptions} />
           {!words.length && (
             <p className="absolute m-0 inline-flex items-center gap-2 text-fg-2">
-              <RecDot /> Dinleniyor, konuşmaya başlayabilirsin
+              <RecDot /> {T.viewer.listening}
             </p>
           )}
           {canCrop && (
@@ -517,8 +518,8 @@ export function Viewer({
                 className={`${HUD_BTN} relative disabled:opacity-40`}
                 onClick={startCrop}
                 disabled={cropLocked}
-                aria-label="Sahne oranı"
-                title="Sahne oranı: 9:16, 4:5, 1:1, 16:9 (C)"
+                aria-label={T.viewer.aspect}
+                title={T.viewer.aspectTip}
               >
                 <IconCrop />
                 {crop && <span className="absolute top-1 right-1 size-1.5 rounded-full bg-cini" aria-hidden />}
@@ -538,7 +539,7 @@ export function Viewer({
             className={canvasClass}
             onClick={player.toggle}
             onDoubleClick={toggleFullscreen}
-            aria-label={player.playing ? "Duraklat" : "Oynat"}
+            aria-label={player.playing ? T.viewer.pause : T.viewer.play}
           />
           {draft && (
             <CropOverlay
@@ -554,7 +555,7 @@ export function Viewer({
             <div
               className={`absolute inset-x-0 bottom-0 flex items-center gap-2.5 bg-linear-to-b from-transparent to-black/60 transition-opacity duration-200 ease-[ease] motion-reduce:transition-none ${hud}`}
             >
-              <button className={HUD_BTN} onClick={player.toggle} aria-label={player.playing ? "Duraklat" : "Oynat"}>
+              <button className={HUD_BTN} onClick={player.toggle} aria-label={player.playing ? T.viewer.pause : T.viewer.play}>
                 {player.playing ? <IconPause /> : <IconPlay />}
               </button>
               <span className="text-[12px] text-white tabular-nums">
@@ -569,7 +570,7 @@ export function Viewer({
                   step={0.01}
                   value={player.time}
                   onChange={(e) => player.seek(Number(e.target.value))}
-                  aria-label="Konum"
+                  aria-label={T.viewer.position}
                 />
               )}
               {canCrop && (
@@ -577,13 +578,13 @@ export function Viewer({
                   className={`${HUD_BTN} relative ml-auto disabled:opacity-40`}
                   onClick={startCrop}
                   disabled={cropLocked}
-                  aria-label={hasPicture ? "Kırp" : "Sahne oranı"}
+                  aria-label={hasPicture ? T.viewer.crop : T.viewer.aspect}
                   title={
                     cropLocked
-                      ? "Dışa aktarma sürerken değiştirilemez"
+                      ? T.viewer.cropLocked
                       : hasPicture
-                        ? "Kırp ve kadrajla (C)"
-                        : "Sahne oranı: 9:16, 4:5, 1:1, 16:9 (C)"
+                        ? T.viewer.cropTip
+                        : T.viewer.aspectTip
                   }
                 >
                   <IconCrop />
@@ -594,8 +595,8 @@ export function Viewer({
               <button
                 className={`${HUD_BTN} ${canCrop ? "" : "ml-auto"}`}
                 onClick={toggleFullscreen}
-                aria-label={fullscreen ? "Tam ekrandan çık" : "Tam ekran"}
-                title="Tam ekran (F)"
+                aria-label={fullscreen ? T.viewer.exitFullscreen : T.viewer.fullscreen}
+                title={T.viewer.fullscreenTip}
               >
                 {fullscreen ? <IconCollapse /> : <IconExpand />}
               </button>
@@ -613,7 +614,7 @@ export function Viewer({
           <div
             className="pointer-events-auto inline-flex items-center gap-0.5 rounded-full bg-black/75 p-0.5 shadow-[0_2px_10px_rgba(0,0,0,0.4)] backdrop-blur-md"
             role="radiogroup"
-            aria-label="Sahne oranı"
+            aria-label={T.viewer.aspect}
           >
             {ASPECTS.filter((a) => a.value !== "free").map((a) => {
               const activeAspect = crop?.aspect ?? "16:9";
@@ -625,11 +626,11 @@ export function Viewer({
                   role="radio"
                   aria-checked={pressed}
                   aria-pressed={pressed}
-                  title={`${a.title} (${a.value === "16:9" ? "1920×1080" : a.value === "9:16" ? "1080×1920" : a.value === "4:5" ? "1080×1350" : "1080×1080"})`}
+                  title={`${T.crop.aspects[a.value]} (${a.value === "16:9" ? "1920×1080" : a.value === "9:16" ? "1080×1920" : a.value === "4:5" ? "1080×1350" : "1080×1080"})`}
                   className="h-7 rounded-full border-0 bg-transparent px-3 text-[12px] font-medium text-white/75 transition-colors duration-150 not-aria-pressed:hover:text-white aria-pressed:bg-white aria-pressed:text-black"
                   onClick={() => pickAudioAspect(a.value)}
                 >
-                  {a.label}
+                  {a.value}
                 </button>
               );
             })}
@@ -642,7 +643,7 @@ export function Viewer({
           role="status"
         >
           <span className="size-1.5 animate-pulse rounded-full bg-cini motion-reduce:animate-none" aria-hidden />
-          Hazırlanıyor…
+          {T.viewer.preparing}
         </p>
       )}
       {url && following && !notice && !pickingAspect && (
@@ -651,7 +652,7 @@ export function Viewer({
           role="status"
         >
           <span className="size-1.5 animate-pulse rounded-full bg-cini motion-reduce:animate-none" aria-hidden />
-          Yazılanı takip ediyor · oynatınca durur
+          {T.viewer.following}
         </p>
       )}
       {url && notice && (

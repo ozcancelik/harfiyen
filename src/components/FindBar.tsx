@@ -3,6 +3,7 @@ import type { Word } from "../engine";
 import { findMatches, replaceMatches, squash, type Match } from "../lib/find";
 import { IconChevron, IconClose } from "./icons";
 import { Button, IconButton } from "./ui";
+import { T } from "../i18n";
 
 export type Find = ReturnType<typeof useFind>;
 
@@ -99,8 +100,8 @@ export function FindBar({
           ref={input}
           className={FIELD}
           value={find.query}
-          placeholder="Bul"
-          aria-label="Transkriptte bul"
+          placeholder={T.find.find}
+          aria-label={T.find.findInTranscript}
           spellCheck={false}
           lang={find.lang}
           onChange={(e) => find.setQuery(e.target.value)}
@@ -112,26 +113,26 @@ export function FindBar({
           }`}
           aria-live="polite"
         >
-          {hasQuery ? (matches.length ? `${current + 1}/${matches.length}` : "Yok") : ""}
+          {hasQuery ? (matches.length ? `${current + 1}/${matches.length}` : T.find.none) : ""}
         </span>
         <IconButton
           className={find.wholeWord ? "bg-line text-fg" : ""}
           onClick={() => find.setWholeWord(!find.wholeWord)}
           aria-pressed={find.wholeWord}
-          title="Yalnızca tam kelime"
-          aria-label="Yalnızca tam kelime"
+          title={T.find.wholeWord}
+          aria-label={T.find.wholeWord}
         >
           <span className="text-[11px] font-semibold underline underline-offset-2">ab</span>
         </IconButton>
-        <IconButton className="disabled:opacity-40" onClick={() => go(-1)} disabled={!matches.length} title="Önceki (⇧Enter)" aria-label="Önceki">
+        <IconButton className="disabled:opacity-40" onClick={() => go(-1)} disabled={!matches.length} title={T.find.previousTip} aria-label={T.find.previous}>
           <span className="grid rotate-180">
             <IconChevron size={14} />
           </span>
         </IconButton>
-        <IconButton className="disabled:opacity-40" onClick={() => go(1)} disabled={!matches.length} title="Sonraki (Enter)" aria-label="Sonraki">
+        <IconButton className="disabled:opacity-40" onClick={() => go(1)} disabled={!matches.length} title={T.find.nextTip} aria-label={T.find.next}>
           <IconChevron size={14} />
         </IconButton>
-        <IconButton onClick={find.close} title="Kapat (Esc)" aria-label="Bul ve değiştiri kapat">
+        <IconButton onClick={find.close} title={T.find.closeTip} aria-label={T.find.closeLabel}>
           <IconClose size={14} />
         </IconButton>
       </div>
@@ -139,18 +140,18 @@ export function FindBar({
         <input
           className={FIELD}
           value={find.replacement}
-          placeholder="Değiştir"
-          aria-label="Yerine yazılacak"
+          placeholder={T.find.replace}
+          aria-label={T.find.replacement}
           spellCheck
           lang={find.lang}
           onChange={(e) => find.setReplacement(e.target.value)}
           onKeyDown={keys(replaceOne)}
         />
         <Button className="h-[26px] flex-none px-2" onClick={replaceOne} disabled={!matches.length}>
-          Değiştir
+          {T.find.replace}
         </Button>
         <Button className="h-[26px] flex-none px-2" onClick={replaceAll} disabled={!matches.length}>
-          Tümü
+          {T.find.all}
         </Button>
       </div>
     </div>

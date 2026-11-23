@@ -3,6 +3,7 @@ import type { Placement, Rect } from "../lib/crop";
 import { AURA_SHADER, AURA_UNIFORM_BYTES, auraUniforms, type AuraFrame } from "./aura";
 import { GlassBlur } from "./glass";
 import { logoRect, type LogoLayer } from "./logoLayer";
+import { W } from "../i18n/worker";
 
 // Draws a video picture with its caption on top. The same code renders the
 // on-screen player (HTMLVideoElement -> <canvas>) and the burn-in encoder
@@ -103,9 +104,9 @@ let devicePromise: Promise<GPUDevice> | null = null;
 /** One device per JS context, shared by all compositors in it. */
 function getDevice(): Promise<GPUDevice> {
   devicePromise ??= (async () => {
-    if (!navigator.gpu) throw new Error("Bu tarayıcı WebGPU desteklemiyor.");
+    if (!navigator.gpu) throw new Error(W.noWebGpu);
     const adapter = await navigator.gpu.requestAdapter({ powerPreference: "high-performance" });
-    if (!adapter) throw new Error("WebGPU için uygun bir GPU bulunamadı.");
+    if (!adapter) throw new Error(W.noGpuForWebGpu);
     const device = await adapter.requestDevice();
     device.lost.then(() => (devicePromise = null));
     return device;

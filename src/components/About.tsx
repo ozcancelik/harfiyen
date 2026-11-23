@@ -1,16 +1,18 @@
 // Settings → Hakkında: what the app is, its version and where to go next.
 
+import { T } from "../i18n";
+
 const REPO = "https://github.com/ozcancelik/harfiyen";
 const AUTHOR = { name: "Özcan Çelik", url: "https://x.com/ozcancelik", email: "hello@ozcan.dev" };
 
 const LINKS = [
   { label: "harfiyen.dev", href: "https://harfiyen.dev" },
-  { label: "Kaynak kod", href: REPO },
-  { label: "Sürüm notları", href: `${REPO}/blob/main/CHANGELOG.md` },
-  { label: "MCP sunucusu", href: "https://harfiyen.dev/mcp/" },
-  { label: "Hata bildir", href: `${REPO}/issues` },
-  { label: "Destek", href: "https://harfiyen.dev/support/" },
-  { label: "Gizlilik", href: "https://harfiyen.dev/privacy/" },
+  { label: T.about.source, href: REPO },
+  { label: T.about.changelog, href: `${REPO}/blob/main/CHANGELOG.md` },
+  { label: T.about.mcp, href: "https://harfiyen.dev/mcp/" },
+  { label: T.about.reportBug, href: `${REPO}/issues` },
+  { label: T.about.support, href: "https://harfiyen.dev/support/" },
+  { label: T.about.privacy, href: "https://harfiyen.dev/privacy/" },
 ];
 
 export function About() {
@@ -28,10 +30,9 @@ export function About() {
         alt="Harfiyen"
       />
       <div className="grid gap-1.5">
-        <span className="text-[12px] text-fg-3 tabular-nums">Sürüm {__APP_VERSION__}</span>
+        <span className="text-[12px] text-fg-3 tabular-nums">{T.about.version} {__APP_VERSION__}</span>
         <p className="m-0 max-w-[460px] text-[13px] leading-normal text-fg-2">
-          Videoyu tarayıcında yazıya dök, çevir, seslendir, altyazı ekle, dışa aktar. Türkçe ve İngilizce desteklenir.
-          Her şey senin bilgisayarında çalışır; dosyan hiçbir yere gönderilmez.
+          {T.about.blurb}
         </p>
       </div>
       <div className="flex flex-wrap gap-x-4 gap-y-1.5">
@@ -48,6 +49,7 @@ export function About() {
         ))}
       </div>
       <p className="m-0 border-t border-line-soft pt-3 text-[12px] text-fg-3">
+        {T.about.madeByBefore && `${T.about.madeByBefore} `}
         <a
           className="text-fg-2 no-underline hover:text-fg hover:underline"
           href={AUTHOR.url}
@@ -55,8 +57,8 @@ export function About() {
           rel="noopener noreferrer"
         >
           {AUTHOR.name}
-        </a>{" "}
-        tarafından geliştiriliyor ·{" "}
+        </a>
+        {T.about.madeByAfter && ` ${T.about.madeByAfter}`} ·{" "}
         <a className="text-fg-2 no-underline hover:text-fg hover:underline" href={`mailto:${AUTHOR.email}`}>
           {AUTHOR.email}
         </a>

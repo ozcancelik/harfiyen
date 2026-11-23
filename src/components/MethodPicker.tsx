@@ -1,14 +1,15 @@
 import type { DecodingMethod } from "../engine";
 import { OPT, OPT_NOTE, OPT_TEXT, OPT_TITLE, Select } from "./Select";
+import { T } from "../i18n";
 
 /** Bars lit per method: one, two or three. */
 const LEVEL: Record<DecodingMethod, number> = { greedy: 1, beam: 2, "beam-lm": 3 };
 const BAR_HEIGHTS = ["h-1.5", "h-2.5", "h-3.5"];
 
 const METHODS: { value: DecodingMethod; label: string; note: string }[] = [
-  { value: "beam-lm", label: "En doğru", note: "Dil modeliyle; özel adlarda ve uzun cümlelerde daha az hata." },
-  { value: "beam", label: "Dengeli", note: "Dil modeli olmadan, çok yollu arama." },
-  { value: "greedy", label: "Hızlı", note: "Tek yollu arama, en kısa sürede biter." },
+  { value: "beam-lm", label: T.method.best, note: T.method.bestNote },
+  { value: "beam", label: T.method.balanced, note: T.method.balancedNote },
+  { value: "greedy", label: T.method.fast, note: T.method.fastNote },
 ];
 
 export function MethodPicker({
@@ -22,7 +23,7 @@ export function MethodPicker({
 }) {
   return (
     <Select
-      label="Doğruluk"
+      label={T.method.label}
       value={value}
       options={METHODS}
       onChange={onChange}

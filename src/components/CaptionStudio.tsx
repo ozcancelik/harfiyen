@@ -15,6 +15,7 @@ import { OPT, OPT_NOTE, OPT_TEXT, OPT_TITLE, Select } from "./Select";
 import { LogoSection } from "./LogoSection";
 import { StylePicker } from "./StylePicker";
 import { Hint, LinkButton, Range, Row, RowGroup, RowLabel, RowValue, Section, Switch } from "./ui";
+import { T } from "../i18n";
 
 const SWATCH =
   "relative size-[22px] cursor-pointer rounded-full border border-line-strong p-0 transition-[transform,outline-color] duration-150 ease-[ease] hover:scale-112";
@@ -59,14 +60,14 @@ function Swatches({
       ))}
       <label
         className={`${SWATCH} overflow-hidden bg-[conic-gradient(#ff5a5f,#ffd60a,#7ed957,#5ce1e6,#4f74e8,#ff5a5f)]`}
-        title="Başka renk"
+        title={T.captionStudio.otherColor}
       >
         <input
           type="color"
           className="absolute inset-0 cursor-pointer opacity-0"
           value={value}
           onChange={(e) => onChange(e.target.value)}
-          aria-label={`${label}, özel renk`}
+          aria-label={T.captionStudio.customColor(label)}
         />
       </label>
     </RowGroup>
@@ -74,24 +75,24 @@ function Swatches({
 }
 
 const POSITIONS = [
-  { value: "top" as const, label: "Üstte" },
-  { value: "middle" as const, label: "Ortada" },
-  { value: "bottom" as const, label: "Altta" },
+  { value: "top" as const, label: T.captionStudio.top },
+  { value: "middle" as const, label: T.captionStudio.middle },
+  { value: "bottom" as const, label: T.captionStudio.bottom },
 ];
 
 const CENSORS = [
-  { value: "stars" as const, label: "Yıldız", note: "Kelime s**** diye yazılır" },
-  { value: "blur" as const, label: "Buzlama", note: "Kelimenin yeri pikselleşir, okunmaz" },
-  { value: "bar" as const, label: "Bant", note: "Kelimenin üstünde koyu bir şerit" },
-  { value: "hide" as const, label: "Gizle", note: "Kelime altyazıda hiç görünmez" },
-  { value: "off" as const, label: "Açık", note: "Yazı olduğu gibi kalır, yalnız ses bip'lenir" },
+  { value: "stars" as const, label: T.captionStudio.stars, note: T.captionStudio.starsNote },
+  { value: "blur" as const, label: T.captionStudio.pixelate, note: T.captionStudio.pixelateNote },
+  { value: "bar" as const, label: T.captionStudio.bar, note: T.captionStudio.barNote },
+  { value: "hide" as const, label: T.captionStudio.hide, note: T.captionStudio.hideNote },
+  { value: "off" as const, label: T.captionStudio.shown, note: T.captionStudio.shownNote },
 ];
 
 const BACKGROUNDS = [
-  { value: "box" as const, label: "Kutu", note: "Yazının arkasında koyu kutu" },
-  { value: "outline" as const, label: "Kontur", note: "Harflerin çevresinde siyah çizgi" },
-  { value: "shadow" as const, label: "Gölge", note: "Yumuşak gölge, kutusuz" },
-  { value: "glass" as const, label: "Buzlu cam", note: "Arkasındaki video bulanıklaşır" },
+  { value: "box" as const, label: T.captionStudio.box, note: T.captionStudio.boxNote },
+  { value: "outline" as const, label: T.captionStudio.outline, note: T.captionStudio.outlineNote },
+  { value: "shadow" as const, label: T.captionStudio.shadow, note: T.captionStudio.shadowNote },
+  { value: "glass" as const, label: T.captionStudio.glass, note: T.captionStudio.glassNote },
 ];
 
 export function CaptionStudio({
@@ -154,32 +155,32 @@ export function CaptionStudio({
   };
 
   const fontOptions = [
-    ...userFonts.fonts.map((f) => ({ value: f.id, label: f.label, group: "Yüklediklerin" })),
-    ...FONTS.map((f) => ({ value: f.id, label: f.label, group: userFonts.fonts.length ? "Hazır" : undefined })),
+    ...userFonts.fonts.map((f) => ({ value: f.id, label: f.label, group: T.kinetic.uploadedFonts })),
+    ...FONTS.map((f) => ({ value: f.id, label: f.label, group: userFonts.fonts.length ? T.kinetic.builtInFonts : undefined })),
   ];
 
   return (
     <fieldset className={STUDIO} disabled={disabled}>
       {/* The Sahne tab decides what is written; here only a note when it is not captions. */}
       {(settings.kinetic?.on || settings.hidden) && (
-        <Section title="Altyazı">
+        <Section title={T.captionStudio.captions}>
           <Hint>
             {settings.kinetic?.on
-              ? "Kinetik tipografi açık: altyazının yerine o çiziliyor."
-              : "Bu projede ekranda yazı yok; SRT, VTT ve metin dışa aktarımları etkilenmez."}{" "}
-            Aşağıdaki ayarlar altyazıya dönünce kullanılır.
+              ? T.captionStudio.kineticOn
+              : T.captionStudio.hidden}{" "}
+            {T.captionStudio.usedLater}
           </Hint>
           <LinkButton type="button" className="justify-self-start" onClick={onScene}>
-            Sahne sekmesine git
+            {T.captionStudio.toScene}
           </LinkButton>
         </Section>
       )}
       {bleepCount > 0 && (
-        <Section title="Bip'lenen kelimeler">
+        <Section title={T.captionStudio.bleeped}>
           <RowGroup>
-            <RowLabel>Altyazıda</RowLabel>
+            <RowLabel>{T.captionStudio.inCaptions}</RowLabel>
             <Select
-              label="Bip'lenen kelime"
+              label={T.captionStudio.bleepedWord}
               value={settings.censor ?? "stars"}
               options={CENSORS}
               onChange={(censor) => onChange({ ...settings, censor })}
@@ -193,39 +194,36 @@ export function CaptionStudio({
             />
           </RowGroup>
           <Hint>
-            {bleepCount} kelime bip'li; sesi her durumda bip olur. Altyazı dosyalarında (SRT, VTT) buzlama ve bant
-            yıldız olarak yazılır.
+            {T.captionStudio.bleepHint(bleepCount)}
             {settings.kinetic?.on && (settings.censor === "blur" || settings.censor === "bar")
-              ? " Kinetik tipografide buzlama ve bant çizilemez, yerinde yıldız kullanılır."
+              ? T.captionStudio.bleepKinetic
               : ""}
           </Hint>
         </Section>
       )}
       {speakerCount > 1 && (
-        <Section title="Konuşmacılar">
+        <Section title={T.captionStudio.speakers}>
           <Row>
-            <RowLabel wide>Konuşanın adını göster</RowLabel>
+            <RowLabel wide>{T.captionStudio.showSpeaker}</RowLabel>
             <Switch checked={!!settings.speakerNames} onChange={(e) => onChange({ ...settings, speakerNames: e.target.checked })} />
           </Row>
           <Hint>
-            Konuşan değişince altyazının üstünde adı, renk noktasıyla, stilin kendi görünümünde çıkar; yazı ve vurgu
-            renkleri değişmez. Kinetik tipografide ad sol üst köşede durur. Adlar Metin sekmesindeki Konuşmacılar'dan
-            değişir.
+            {T.captionStudio.speakerHint}
           </Hint>
         </Section>
       )}
-      <Section title="Stil">
+      <Section title={T.captionStudio.style}>
         <StylePicker settings={settings} ground={ground} onChange={onChange} />
-        <Hint>{preset.note}</Hint>
+        <Hint>{T.presets[preset.id].note}</Hint>
         {!!settings.overrides?.length && (
           <LinkButton type="button" className="justify-self-start" onClick={resetLook}>
-            Stilin varsayılanlarına dön
+            {T.captionStudio.resetStyle}
           </LinkButton>
         )}
         <RowGroup>
-          <RowLabel>Zemin</RowLabel>
+          <RowLabel>{T.captionStudio.background}</RowLabel>
           <Select
-            label="Zemin"
+            label={T.captionStudio.background}
             value={settings.background}
             options={BACKGROUNDS}
             onChange={(background) => set({ background })}
@@ -247,17 +245,17 @@ export function CaptionStudio({
           />
         </RowGroup>
         <Row>
-          <RowLabel wide>Sesle vurgula</RowLabel>
+          <RowLabel wide>{T.captionStudio.voiceEmphasis}</RowLabel>
           <Switch checked={settings.voiceEmphasis} onChange={(e) => set({ voiceEmphasis: e.target.checked })} />
         </Row>
         {settings.voiceEmphasis && (
-          <Hint>Çevresindekilerden daha yüksek sesle söylenen kelimeler büyük ve vurgu renginde yazılır.</Hint>
+          <Hint>{T.captionStudio.voiceEmphasisHint}</Hint>
         )}
       </Section>
 
-      <Section title="Yazı">
+      <Section title={T.captionStudio.text}>
         <Select<FontId>
-          label="Yazı tipi"
+          label={T.captionStudio.font}
           value={font.id}
           options={fontOptions}
           onChange={(font) => set({ font, weight: undefined })}
@@ -278,19 +276,19 @@ export function CaptionStudio({
           render={(o, inList) => {
             const f = fontById(o.value);
             const style = { fontFamily: captionStack(f.id), fontWeight: f.weight };
-            // The sample is Turkish, so a caps-only font shows it uppercased.
-            const sample = (t: string) => (f.capsOnly ? t.toLocaleUpperCase("tr-TR") : t);
+            // A caps-only font shows the sample uppercased, by the transcript's rules (i → İ in Turkish).
+            const sample = (t: string) => (f.capsOnly ? t.toLocaleUpperCase(lang) : t);
             return inList ? (
               <span className="grid min-w-0 gap-px">
                 <span className="text-[17px] leading-[1.2] text-balance" style={style}>
-                  {sample("Pijamalı hasta yağız şoföre çabucak güvendi.")}
+                  {sample(T.captionStudio.sample)}
                 </span>
                 <span className={OPT_NOTE}>{f.label}</span>
               </span>
             ) : (
               <span className={OPT}>
                 <span className={`${TILE} bg-bg text-[15px]`} style={style}>
-                  {sample("Ağ")}
+                  {sample(T.captionStudio.sampleShort)}
                 </span>
                 <span className={OPT_TITLE}>{f.label}</span>
               </span>
@@ -310,19 +308,19 @@ export function CaptionStudio({
         />
         <div>
           <LinkButton type="button" disabled={adding} onClick={() => fontFile.current?.click()}>
-            {adding ? "Yazı tipi inceleniyor…" : "Bilgisayarından yazı tipi ekle"}
+            {adding ? T.captionStudio.inspectingFont : T.captionStudio.addFont}
           </LinkButton>
         </div>
         {fontError && <p className="m-0 text-[12px] leading-normal text-mercan">{fontError}</p>}
-        {lost && <Hint>Bu projenin yazı tipi bu tarayıcıda yok, yerine {font.label} kullanılıyor.</Hint>}
+        {lost && <Hint>{T.captionStudio.fontLost(font.label)}</Hint>}
         {added?.missing && (
           <Hint>
-            Bu yazı tipinde {[...added.missing].join(" ")} yok, bu harfler {FONTS[0].label} ile görünür.
+            {T.captionStudio.fontMissing([...added.missing].join(" "), FONTS[0].label)}
           </Hint>
         )}
         {weights && (
           <Row>
-            <RowLabel>Kalınlık</RowLabel>
+            <RowLabel>{T.captionStudio.weight}</RowLabel>
             <Range
               min={weights[0]}
               max={weights[1]}
@@ -334,11 +332,11 @@ export function CaptionStudio({
           </Row>
         )}
         <Row>
-          <RowLabel>İtalik</RowLabel>
+          <RowLabel>{T.captionStudio.italic}</RowLabel>
           <Switch checked={!!settings.italic} onChange={(e) => set({ italic: e.target.checked })} />
         </Row>
         <Row>
-          <RowLabel>Harf aralığı</RowLabel>
+          <RowLabel>{T.captionStudio.tracking}</RowLabel>
           <Range
             min={-0.05}
             max={0.2}
@@ -349,7 +347,7 @@ export function CaptionStudio({
           <RowValue>{Math.round((settings.tracking ?? 0) * 100)}</RowValue>
         </Row>
         <Row>
-          <RowLabel>Boyut</RowLabel>
+          <RowLabel>{T.captionStudio.size}</RowLabel>
           <Range
             min={0.03}
             max={0.14}
@@ -360,21 +358,21 @@ export function CaptionStudio({
           <RowValue>{Math.round(settings.size * 1000) / 10}</RowValue>
         </Row>
         <Row>
-          <RowLabel>Büyük harf</RowLabel>
+          <RowLabel>{T.captionStudio.uppercase}</RowLabel>
           <Switch
             checked={settings.uppercase || capsOnly}
             disabled={capsOnly}
             onChange={(e) => set({ uppercase: e.target.checked })}
           />
         </Row>
-        {capsOnly && <Hint>Bu yazı tipinde küçük harf yok. "i" ile "ı" karışmasın diye altyazı hep büyük harfle yazılır.</Hint>}
+        {capsOnly && <Hint>{T.captionStudio.capsOnly}</Hint>}
       </Section>
 
-      <Section title="Yerleşim">
+      <Section title={T.captionStudio.layout}>
         <RowGroup>
-          <RowLabel>Konum</RowLabel>
+          <RowLabel>{T.captionStudio.position}</RowLabel>
           <Select
-            label="Konum"
+            label={T.captionStudio.position}
             value={settings.position}
             options={POSITIONS}
             onChange={(position) => set({ position })}
@@ -391,10 +389,10 @@ export function CaptionStudio({
         </RowGroup>
       </Section>
 
-      <Section title="Renk">
-        <Swatches label="Yazı" colors={TEXT_COLORS} value={settings.textColor} onChange={(textColor) => set({ textColor })} />
+      <Section title={T.captionStudio.color}>
+        <Swatches label={T.captionStudio.textColor} colors={TEXT_COLORS} value={settings.textColor} onChange={(textColor) => set({ textColor })} />
         {(preset.effect !== "none" || settings.voiceEmphasis) && (
-          <Swatches label="Vurgu" colors={ACCENT_COLORS} value={settings.accentColor} onChange={(accentColor) => set({ accentColor })} />
+          <Swatches label={T.captionStudio.accent} colors={ACCENT_COLORS} value={settings.accentColor} onChange={(accentColor) => set({ accentColor })} />
         )}
       </Section>
 

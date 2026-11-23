@@ -18,13 +18,13 @@ import {
 import { IconCheck } from "./icons";
 import { OPT, OPT_TITLE, Select } from "./Select";
 import { Hint, RowGroup, RowLabel, Section } from "./ui";
+import { T } from "../i18n";
 
-const SAMPLE: Word[] = [
-  { text: "bugün", start: 0, end: 0.35 },
-  { text: "hava", start: 0.35, end: 0.7 },
-  { text: "çok", start: 0.7, end: 1.0 },
-  { text: "güzel", start: 1.0, end: 1.5 },
-];
+/** Four words, said one after another over 1.5 s. */
+const SAMPLE_TIMES = [0, 0.35, 0.7, 1.0, 1.5];
+const SAMPLE: Word[] = T.stylePicker.sample
+  .split(" ")
+  .map((text, i) => ({ text, start: SAMPLE_TIMES[i], end: SAMPLE_TIMES[i + 1] }));
 
 const FRAME = { w: 480, h: 270 };
 
@@ -133,19 +133,19 @@ export function KineticControls({
   }, [userFonts.fonts]);
 
   const fontOptions = [
-    ...userFonts.fonts.map((f) => ({ value: f.id, label: f.label, group: "Yüklediklerin" })),
-    ...FONTS.map((f) => ({ value: f.id, label: f.label, group: userFonts.fonts.length ? "Hazır" : undefined })),
+    ...userFonts.fonts.map((f) => ({ value: f.id, label: f.label, group: T.kinetic.uploadedFonts })),
+    ...FONTS.map((f) => ({ value: f.id, label: f.label, group: userFonts.fonts.length ? T.kinetic.builtInFonts : undefined })),
   ];
 
   return (
     <>
-      <Section title="Kinetik stil">
-        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Kinetik sahne stili">
+      <Section title={T.kinetic.style}>
+        <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label={T.kinetic.styleLabel}>
           {KINETIC_STYLES.map((s) => (
             <KineticCard
               key={s.id}
               id={s.id}
-              label={s.label}
+              label={T.kineticStyles[s.id].label}
               selected={kinetic.style === s.id}
               kinetic={kinetic}
               backdrop={backdrop}
@@ -154,16 +154,16 @@ export function KineticControls({
             />
           ))}
         </div>
-        <Hint>{styleInfo.note}</Hint>
+        <Hint>{T.kineticStyles[styleInfo.id].note}</Hint>
       </Section>
 
-      <Section title="Kinetik görünüm">
+      <Section title={T.kinetic.look}>
         <RowGroup>
-          <RowLabel>Renk paleti</RowLabel>
+          <RowLabel>{T.kinetic.palette}</RowLabel>
           <Select<KineticPaletteId>
-            label="Kinetik renk paleti"
+            label={T.kinetic.paletteLabel}
             value={kinetic.palette}
-            options={KINETIC_PALETTES.map((p) => ({ value: p.id, label: p.label }))}
+            options={KINETIC_PALETTES.map((p) => ({ value: p.id, label: T.kineticPalettes[p.id] }))}
             onChange={(palette) => set({ palette })}
             disabled={disabled}
             render={(o) => {
@@ -185,9 +185,9 @@ export function KineticControls({
         </RowGroup>
 
         <RowGroup>
-          <RowLabel>Yazı tipi</RowLabel>
+          <RowLabel>{T.kinetic.font}</RowLabel>
           <Select<FontId>
-            label="Kinetik yazı tipi"
+            label={T.kinetic.fontLabel}
             value={font.id}
             options={fontOptions}
             onChange={(f) => set({ font: f })}

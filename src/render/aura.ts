@@ -189,20 +189,20 @@ export function levelsAt(bands: Float32Array, t: number): AuraLevels {
 export type AuraPaletteId = "cini" | "gunbatimi" | "orman" | "lavanta" | "gece";
 export type AuraStyleId = "aura" | "halo" | "spektrum" | "kure" | "akis";
 
-export const AURA_STYLES: { id: AuraStyleId; label: string; note: string }[] = [
-  { id: "aura", label: "Aura", note: "Sesle hareket eden yumuşak gradyan ve dalga çizgileri." },
-  { id: "halo", label: "Halo", note: "Merkezde sesin frekanslarıyla bükülen ipeksi sonik enerji halkaları." },
-  { id: "spektrum", label: "Ufuk", note: "Sesin son saniyeleri üzerinde uçulan retro bir dalga arazisi olur: her hece önde bir tepe olarak doğar, çizgili güneşe doğru uzaklaşır." },
-  { id: "kure", label: "Küre", note: "Sesle şekil değiştiren yanardöner 3 boyutlu bir damla; bas onu şişirir, tiz yüzeyini ürpertir, vurgular onu zıplatır." },
-  { id: "akis", label: "Sırtlar", note: "Sesin son saniyeleri üst üste dizilmiş ışık çizgileri olur: öndeki çizgi şimdiki ses, her an bir geriye kayar. Bas ortada büyük tepeler, tizler ince pürüzler çıkarır." },
+export const AURA_STYLES: { id: AuraStyleId }[] = [
+  { id: "aura" },
+  { id: "halo" },
+  { id: "spektrum" },
+  { id: "kure" },
+  { id: "akis" },
 ];
 
-export const AURA_PALETTES: { id: AuraPaletteId; label: string; colors: [string, string, string] }[] = [
-  { id: "cini", label: "Çini", colors: ["#2347c5", "#18a99c", "#8fa6f2"] },
-  { id: "gunbatimi", label: "Gün batımı", colors: ["#ff5e3a", "#ffb03b", "#c2417a"] },
-  { id: "orman", label: "Orman", colors: ["#1f7a52", "#9bd770", "#1f6f78"] },
-  { id: "lavanta", label: "Lavanta", colors: ["#6c4dff", "#e86fd1", "#4cc4ff"] },
-  { id: "gece", label: "Gece", colors: ["#3653c9", "#1b2a55", "#9fb2ff"] },
+export const AURA_PALETTES: { id: AuraPaletteId; colors: [string, string, string] }[] = [
+  { id: "cini", colors: ["#2347c5", "#18a99c", "#8fa6f2"] },
+  { id: "gunbatimi", colors: ["#ff5e3a", "#ffb03b", "#c2417a"] },
+  { id: "orman", colors: ["#1f7a52", "#9bd770", "#1f6f78"] },
+  { id: "lavanta", colors: ["#6c4dff", "#e86fd1", "#4cc4ff"] },
+  { id: "gece", colors: ["#3653c9", "#1b2a55", "#9fb2ff"] },
 ];
 
 export const paletteById = (id: AuraPaletteId) => AURA_PALETTES.find((p) => p.id === id) ?? AURA_PALETTES[0];

@@ -8,6 +8,7 @@ import { STUDIO } from "./CaptionStudio";
 import { KineticControls } from "./KineticStudio";
 import { OPT, OPT_TITLE, Select } from "./Select";
 import { Hint, LinkButton, RowGroup, RowLabel, Section } from "./ui";
+import { T } from "../i18n";
 
 /** What is written over the picture. */
 export type TextMode = "captions" | "kinetic" | "none";
@@ -20,21 +21,21 @@ const textModeOf = (s: CaptionSettings): TextMode =>
 const TEXT_MODES: { value: TextMode; label: string; note: string; video: string }[] = [
   {
     value: "captions",
-    label: "Altyazı",
-    note: "Arka planın üstünde altyazı; görünümü Altyazı sekmesinde.",
-    video: "Görüntünün üstünde altyazı; görünümü Altyazı sekmesinde.",
+    label: T.scene.captions,
+    note: T.scene.captionsNote,
+    video: T.scene.captionsVideo,
   },
   {
     value: "kinetic",
-    label: "Kinetik",
-    note: "Altyazı yerine bütün ekranı kullanan kinetik tipografi.",
-    video: "Altyazı yerine bütün ekranı kullanan kinetik tipografi.",
+    label: T.scene.kinetic,
+    note: T.scene.kineticNote,
+    video: T.scene.kineticNote,
   },
   {
     value: "none",
-    label: "Yok",
-    note: "Yalnız arka plan; SRT, VTT ve metin dışa aktarımları etkilenmez.",
-    video: "Yazısız; varsa kadraj, logo ve seslendirme kalır. SRT, VTT ve metin dışa aktarımları etkilenmez.",
+    label: T.scene.none,
+    note: T.scene.noneNote,
+    video: T.scene.noneVideo,
   },
 ];
 
@@ -42,15 +43,15 @@ const TEXT_MODES: { value: TextMode; label: string; note: string; video: string 
 const PICTURES: { value: "video" | "blur"; label: string; note: string; kinetic: string }[] = [
   {
     value: "video",
-    label: "Görüntü",
-    note: "Videonun görüntüsü olduğu gibi.",
-    kinetic: "Videonun görüntüsü, üstünde paletin zemininden ince bir perde.",
+    label: T.scene.picture,
+    note: T.scene.pictureNote,
+    kinetic: T.scene.pictureKinetic,
   },
   {
     value: "blur",
-    label: "Bulanık",
-    note: "Görüntü bulanık ve koyu; yazı her görüntüde okunur.",
-    kinetic: "Görüntü bulanık ve koyu; yazı her görüntüde okunur.",
+    label: T.scene.blur,
+    note: T.scene.blurNote,
+    kinetic: T.scene.blurNote,
   },
 ];
 
@@ -65,19 +66,19 @@ const PHOTO_LOOKS: {
 }[] = [
   {
     blur: false,
-    label: "Net",
-    note: "Fotoğraf kareyi kaplar, taşan kısmı kesilir.",
-    kinetic: "Fotoğraf kareyi kaplar, üstünde paletin zemininden ince bir perde.",
-    videoNote: "Video sessizce döngüde oynar ve kareyi kaplar, taşan kısmı kesilir.",
-    videoKinetic: "Video sessizce döngüde oynar; üstünde paletin zemininden ince bir perde.",
+    label: T.scene.sharp,
+    note: T.scene.photoNote,
+    kinetic: T.scene.photoKinetic,
+    videoNote: T.scene.photoVideoNote,
+    videoKinetic: T.scene.photoVideoKinetic,
   },
   {
     blur: true,
-    label: "Bulanık",
-    note: "Fotoğraf bulanık ve koyu; yazı her fotoğrafta okunur.",
-    kinetic: "Fotoğraf bulanık ve koyu; yazı her fotoğrafta okunur.",
-    videoNote: "Video bulanık, koyu ve sessiz döngüde; yazı her görüntüde okunur.",
-    videoKinetic: "Video bulanık, koyu ve sessiz döngüde; yazı her görüntüde okunur.",
+    label: T.scene.blur,
+    note: T.scene.photoBlurNote,
+    kinetic: T.scene.photoBlurNote,
+    videoNote: T.scene.photoBlurVideo,
+    videoKinetic: T.scene.photoBlurVideo,
   },
 ];
 
@@ -149,8 +150,8 @@ export function SceneStudio({
 
   return (
     <fieldset className={STUDIO} disabled={disabled}>
-      <Section title="Yazı">
-        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label="Ekrandaki yazı">
+      <Section title={T.scene.text}>
+        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={T.scene.textLabel}>
           {TEXT_MODES.map((m) => (
             <button
               key={m.value}
@@ -166,7 +167,7 @@ export function SceneStudio({
         <Hint>{video ? modeInfo.video : modeInfo.note}</Hint>
         {mode === "captions" && (
           <LinkButton type="button" className="justify-self-start" onClick={onCaptions}>
-            Altyazının görünümünü ayarla
+            {T.scene.adjustCaptions}
           </LinkButton>
         )}
       </Section>
@@ -180,9 +181,9 @@ export function SceneStudio({
         />
       )}
 
-      <Section title="Arka plan">
+      <Section title={T.scene.background}>
         {video && (
-          <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Videonun görüntüsü">
+          <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={T.scene.videoPicture}>
             {PICTURES.map((p) => (
               <button
                 key={p.value}
@@ -196,7 +197,7 @@ export function SceneStudio({
             ))}
           </div>
         )}
-        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={video ? "Görüntü yerine" : "Arka plan"}>
+        <div className="grid grid-cols-3 gap-1.5" role="group" aria-label={video ? T.scene.insteadOfPicture : T.scene.background}>
           {AURA_STYLES.map((st) => (
             <button
               key={st.id}
@@ -205,15 +206,15 @@ export function SceneStudio({
               aria-pressed={!pic && !plain && !usesPhoto && auraStyle === st.id}
               onClick={() => setAura(st.id)}
             >
-              {st.label}
+              {T.auraStyles[st.id].label}
             </button>
           ))}
           <button type="button" className={CHOICE} aria-pressed={usesPhoto} onClick={setPhoto}>
-            Medya
+            {T.scene.media}
           </button>
           {mode === "kinetic" && (
             <button type="button" className={CHOICE} aria-pressed={plain} onClick={setPlain}>
-              Düz
+              {T.scene.plain}
             </button>
           )}
         </div>
@@ -242,19 +243,19 @@ export function SceneStudio({
                   />
                   <span className="min-w-0 flex-1 truncate text-[12.5px] text-fg-2">{photo.name}</span>
                   <LinkButton type="button" disabled={photoBusy} onClick={() => photoFile.current?.click()}>
-                    Değiştir
+                    {T.scene.replace}
                   </LinkButton>
                   <LinkButton
                     type="button"
                     onClick={() => void removePhoto().then(() => onChange({ ...settings, photo: false }))}
                   >
-                    Kaldır
+                    {T.scene.remove}
                   </LinkButton>
                 </div>
-                <div className="grid grid-cols-2 gap-1.5" role="group" aria-label="Medyanın görünümü">
+                <div className="grid grid-cols-2 gap-1.5" role="group" aria-label={T.scene.mediaLook}>
                   {PHOTO_LOOKS.map((l) => (
                     <button
-                      key={l.label}
+                      key={String(l.blur)}
                       type="button"
                       className={CHOICE}
                       aria-pressed={!!settings.photoBlur === l.blur}
@@ -265,25 +266,24 @@ export function SceneStudio({
                   ))}
                 </div>
                 <Hint>
-                  {video && "Görüntü kullanılmaz, yalnız sesi. "}
+                  {video && T.scene.soundOnly}
                   {(() => {
                     const look = PHOTO_LOOKS.find((l) => l.blur === !!settings.photoBlur)!;
                     if (photo.kind === "video") return mode === "kinetic" ? look.videoKinetic : look.videoNote;
                     return mode === "kinetic" ? look.kinetic : look.note;
                   })()}{" "}
-                  Bu tarayıcıda saklanır, sonraki projelerde de hazırdır.
+                  {T.scene.kept}
                 </Hint>
               </>
             ) : (
               <>
                 <div>
                   <LinkButton type="button" disabled={photoBusy} onClick={() => photoFile.current?.click()}>
-                    {photoBusy ? "Medya açılıyor…" : "Bilgisayarından fotoğraf ya da video ekle"}
+                    {photoBusy ? T.scene.opening : T.scene.add}
                   </LinkButton>
                 </div>
                 <Hint>
-                  Fotoğraf (JPEG, PNG, WebP) ya da video (MP4, WebM, MOV). Kareyi kaplar, video sessizce döngüde oynar;
-                  eklenene kadar aura görünür.
+                  {T.scene.addHint}
                 </Hint>
               </>
             )}
@@ -291,17 +291,17 @@ export function SceneStudio({
           </>
         ) : plain ? (
           <Hint>
-            {video && "Görüntü kullanılmaz, yalnız sesi. "}Kinetik paletin kendi zemini (
-            {kineticPaletteById(kinetic.palette).label}); sesle hafifçe parlar.
+            {video && T.scene.soundOnly}
+            {T.scene.stageNote(T.kineticPalettes[kineticPaletteById(kinetic.palette).id])}
           </Hint>
         ) : (
           <>
             <RowGroup>
-              <RowLabel>Renkler</RowLabel>
+              <RowLabel>{T.scene.colors}</RowLabel>
               <Select<AuraPaletteId>
-                label="Arka plan renkleri"
+                label={T.scene.colorsLabel}
                 value={settings.aura}
-                options={AURA_PALETTES.map((p) => ({ value: p.id, label: p.label }))}
+                options={AURA_PALETTES.map((p) => ({ value: p.id, label: T.auraPalettes[p.id] }))}
                 onChange={(aura) => onChange({ ...settings, aura })}
                 disabled={disabled}
                 render={(o) => {
@@ -322,8 +322,8 @@ export function SceneStudio({
               />
             </RowGroup>
             <Hint>
-              {video && "Görüntü kullanılmaz, yalnız sesi. "}
-              {AURA_STYLES.find((st) => st.id === auraStyle)?.note}
+              {video && T.scene.soundOnly}
+              {T.auraStyles[auraStyle].note}
             </Hint>
           </>
         )}

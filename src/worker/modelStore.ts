@@ -11,6 +11,8 @@
 // part with a Range request. Smaller files, and those stored whole before
 // parts existed, are one entry (`?size=N`).
 
+import { W } from "../i18n/worker";
+
 const CACHE_NAME = "seda-models-v1";
 
 /** Files larger than this are stored in parts of this size. */
@@ -120,10 +122,10 @@ async function readWithProgress(res: Response, expected: number, onChunk: (n: nu
 
 /** Why a file of this size and first byte is not the expected one, or null when it looks right. */
 function problem(f: FileRequest, size: number, first: number | undefined): string | null {
-  if (!f.approx && size !== f.size) return `${size} bayt geldi, ${f.size} bekleniyordu`;
+  if (!f.approx && size !== f.size) return W.wrongSize(size, f.size);
   // An ONNX model is a protobuf that starts with its IR version (field 1, varint): 0x08.
   if (new URL(f.url, location.href).pathname.endsWith(".onnx") && first !== 0x08)
-    return first === 0x3c ? "model yerine bir web sayfası geldi" : "dosya bir ONNX modeli değil";
+    return first === 0x3c ? W.gotWebPage : W.notOnnx;
   return null;
 }
 
@@ -141,14 +143,11 @@ class BadFile extends Error {}
 
 const isQuota = (e: unknown) => e instanceof DOMException && e.name === "QuotaExceededError";
 
-const OFFLINE_ERR =
-  "İnternet bağlantısı yok (veya sunucuya ulaşılamıyor) ve bu model henüz indirilmemiş. Modeller bir kez indirildikten sonra çevrimdışı çalışır.";
-
 async function netFetch(url: string, init?: RequestInit): Promise<Response> {
   try {
     return await fetch(url, init);
   } catch (e) {
-    if (e instanceof TypeError) throw new Error(OFFLINE_ERR);
+    if (e instanceof TypeError) throw new Error(W.offline);
     throw e;
   }
 }
@@ -195,7 +194,7 @@ async function put(cache: Cache, key: string, body: BodyInit) {
   try {
     await cache.put(key, new Response(body));
   } catch (e) {
-    if (isQuota(e)) throw new Error("Tarayıcıda yer kalmadı.");
+    if (isQuota(e)) throw new Error(W.noSpace);
     throw e;
   }
 }
@@ -280,7 +279,7 @@ async function fetchParted(
     throw e;
   }
   // Cut short: the stored parts stay, the next try resumes after them.
-  if (i < n) throw new Error(`${fileName(f)} yarıda kesildi; yeniden denenince kaldığı yerden devam eder.`);
+  if (i < n) throw new Error(W.cutShort(String(fileName(f))));
   return true;
 }
 
@@ -307,7 +306,7 @@ async function fetchPartedChecked(
       await dropAll(cache, f);
       onBytes(-counted);
       counted = 0;
-      if (reload) throw new Error(`${fileName(f)} indirilemedi: ${e.message}.`);
+      if (reload) throw new Error(W.downloadFailed(String(fileName(f)), e.message));
     }
   }
   return true;
@@ -385,7 +384,7 @@ export async function fetchAll(files: FileRequest[], onProgress: Progress): Prom
       }
       if (why) {
         await cache?.delete(key);
-        throw new Error(`${fileName(f)} indirilemedi: ${why}.`);
+        throw new Error(W.downloadFailed(String(fileName(f)), String(why)));
       }
       return b;
     }),
@@ -415,7 +414,7 @@ export async function removeCached(keys: string[]): Promise<void> {
  */
 export async function storeFile(f: FileRequest, onBytes: (n: number) => void, signal?: AbortSignal): Promise<void> {
   const cache = await openCache();
-  if (!cache) throw new Error("Bu tarayıcı dosya saklamaya izin vermiyor.");
+  if (!cache) throw new Error(W.noStorage);
   if (isParted(f)) {
     await fetchPartedChecked(cache, f, onBytes, { countStored: false, signal });
     return;
@@ -443,6 +442,6 @@ export async function storeFile(f: FileRequest, onBytes: (n: number) => void, si
     if (!why) return;
     await cache.delete(key);
     onBytes(-size);
-    if (reload) throw new Error(`${fileName(f)} indirilemedi: ${why}.`);
+    if (reload) throw new Error(W.downloadFailed(String(fileName(f)), String(why)));
   }
 }

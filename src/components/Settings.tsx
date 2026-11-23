@@ -4,6 +4,7 @@ import { AppearanceSettings } from "./AppearanceSettings";
 import { IconClose } from "./icons";
 import { ModelSettings } from "./ModelSettings";
 import { IconButton } from "./ui";
+import { T } from "../i18n";
 
 // The settings window: sections on the left, the chosen one on the right.
 // It stays mounted while closed, so a model download keeps going.
@@ -11,12 +12,12 @@ import { IconButton } from "./ui";
 type SectionId = "models" | "appearance" | "about";
 
 const SECTIONS: { id: SectionId; label: string }[] = [
-  { id: "models", label: "Modeller" },
-  { id: "appearance", label: "Görünüm" },
-  { id: "about", label: "Hakkında" },
+  { id: "models", label: T.settings.models },
+  { id: "appearance", label: T.settings.appearance },
+  { id: "about", label: T.settings.about },
 ];
 
-export function Settings({ open, onClose }: { open: boolean; onClose: () => void }) {
+export function Settings({ open, onClose, busy }: { open: boolean; onClose: () => void; busy: boolean }) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [section, setSection] = useState<SectionId>("models");
 
@@ -29,22 +30,22 @@ export function Settings({ open, onClose }: { open: boolean; onClose: () => void
 
   const content: Record<SectionId, ReactNode> = {
     models: <ModelSettings active={open} />,
-    appearance: <AppearanceSettings />,
+    appearance: <AppearanceSettings busy={busy} />,
     about: <About />,
   };
 
   return (
     <dialog
       ref={dialog}
-      aria-label="Ayarlar"
+      aria-label={T.common.settings}
       onClose={onClose}
       // A click on the backdrop lands on the dialog itself.
       onClick={(e) => e.target === e.currentTarget && onClose()}
       className="m-auto h-[min(640px,calc(100dvh-32px))] w-[min(780px,calc(100vw-32px))] overflow-hidden rounded-xl border border-line bg-pane p-0 text-fg shadow-[0_24px_64px_var(--shadow-pop)] backdrop:bg-black/55 backdrop:backdrop-blur-[2px] open:flex open:flex-col"
     >
       <div className="flex items-center justify-between border-b border-line-soft px-4 py-3">
-        <h2 className="m-0 text-[14px] font-semibold tracking-[-0.015em]">Ayarlar</h2>
-        <IconButton onClick={onClose} title="Kapat" aria-label="Kapat">
+        <h2 className="m-0 text-[14px] font-semibold tracking-[-0.015em]">{T.common.settings}</h2>
+        <IconButton onClick={onClose} title={T.common.close} aria-label={T.common.close}>
           <IconClose size={14} />
         </IconButton>
       </div>

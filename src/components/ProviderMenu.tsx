@@ -4,6 +4,7 @@ import type { ProviderChoice } from "../worker/protocol";
 import { IconAuto, IconCheck, IconChevron, IconCpu, IconGpu } from "./icons";
 import { Menu, MenuFoot, MenuGroup, MenuItem, MenuNote, MenuTitle } from "./Menu";
 import { TbLabel, toolbarButton } from "./ui";
+import { T } from "../i18n";
 
 /** Where the model runs: GPU in the brand blue, CPU in turquoise; white on a hovered item. */
 const PROVIDER_COLOR: Record<ProviderChoice, string> = { auto: "text-fg-2", webgpu: "text-cini", wasm: "text-firuze" };
@@ -12,12 +13,12 @@ const ON_HOVER = "group-[:hover:not(:disabled)]/item:text-inherit";
 const CHOICES: { value: ProviderChoice; label: string; note: string; Icon: typeof IconCpu }[] = [
   {
     value: "auto",
-    label: "Otomatik",
-    note: "Ekran kartı varsa onu kullanır, sorun çıkarsa işlemciye geçer.",
+    label: T.provider.auto,
+    note: T.provider.autoNote,
     Icon: IconAuto,
   },
-  { value: "webgpu", label: "Ekran kartı (WebGPU)", note: "En hızlısı.", Icon: IconGpu },
-  { value: "wasm", label: "İşlemci (WASM)", note: "Daha yavaş, ama her cihazda çalışır.", Icon: IconCpu },
+  { value: "webgpu", label: `${T.provider.gpu} (WebGPU)`, note: T.provider.gpuNote, Icon: IconGpu },
+  { value: "wasm", label: `${T.provider.cpu} (WASM)`, note: T.provider.cpuNote, Icon: IconCpu },
 ];
 
 export interface ProviderProps {
@@ -53,7 +54,7 @@ export function ProviderMenu(props: ProviderProps) {
           className={toolbarButton()}
           aria-haspopup="menu"
           aria-expanded={open}
-          title={ready?.gpu ?? ready?.fallbackReason ?? "Modelin çalıştığı yer"}
+          title={ready?.gpu ?? ready?.fallbackReason ?? T.provider.tip}
           onClick={() => setOpen((o) => !o)}
         >
           <span className={`inline-grid place-items-center ${PROVIDER_COLOR[current]}`}>
@@ -83,7 +84,7 @@ export function ProviderChoices({
   return (
     <>
       <MenuGroup>
-        <MenuTitle>Model nerede çalışsın</MenuTitle>
+        <MenuTitle>{T.provider.title}</MenuTitle>
         {CHOICES.map((c) => {
           const blocked = c.value === "wasm" ? cpuUnavailable : c.value === "webgpu" ? gpuUnavailable : null;
           return (
@@ -113,8 +114,8 @@ export function ProviderChoices({
         })}
       </MenuGroup>
       {ready?.fallbackReason && <MenuFoot>{ready.fallbackReason}</MenuFoot>}
-      {ready?.gpu && <MenuFoot>Şu an: {ready.gpu}</MenuFoot>}
-      {locked && <MenuFoot>Yazıya dökme sürerken değiştirilemez.</MenuFoot>}
+      {ready?.gpu && <MenuFoot>{T.provider.now} {ready.gpu}</MenuFoot>}
+      {locked && <MenuFoot>{T.model.locked}</MenuFoot>}
     </>
   );
 }

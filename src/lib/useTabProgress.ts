@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { formatNumber, T } from "../i18n";
 
 const SIZE = 64;
 const TRACK = "#2a3039";
@@ -73,7 +74,7 @@ export function useTabProgress(percent: number | null) {
   useEffect(() => {
     if (whole === null) return;
     stopWaiting?.();
-    show(icon(whole), `%${whole} · Harfiyen`);
+    show(icon(whole), `${formatNumber(whole / 100, { style: "percent" })} · Harfiyen`);
   }, [whole]);
 
   const running = whole !== null;
@@ -81,7 +82,7 @@ export function useTabProgress(percent: number | null) {
     if (!running) return;
     return () => {
       if (document.visibilityState === "visible") return show(null, null);
-      show(icon(null), "Hazır · Harfiyen");
+      show(icon(null), `${T.errors.ready} · Harfiyen`);
       const back = () => {
         if (document.visibilityState !== "visible") return;
         stopWaiting?.();

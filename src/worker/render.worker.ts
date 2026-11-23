@@ -56,6 +56,7 @@ import { backdropFor, KineticRenderer } from "../render/kinetic";
 import type { LogoLayer } from "../render/logoLayer";
 import { DUB_RATE, dubAt, type DubMix } from "../tts/dub";
 import { clearRenders, openSink, type Sink } from "./sink";
+import { W } from "../i18n/worker";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -321,7 +322,7 @@ async function burn(
   // A video used for its sound is drawn as an audio file is.
   if (!track || settings.picture === "hidden")
     return burnAudio(jobId, input, words, settings, bands, loudness, lang, speakers, dub, logo, photo, photoVideo, encode, sink, handle, started);
-  if (!(await track.canDecode())) throw new Error(`Videonun kodlaması (${track.codec ?? "bilinmiyor"}) bu tarayıcıda çözülemiyor.`);
+  if (!(await track.canDecode())) throw new Error(W.videoCodec(track.codec ?? W.unknownCodec));
 
   // Rotation is baked into the frames (allowRotationMetadata: false below),
   // so the canvas uses the displayed size (or the crop's), or the chosen smaller one
@@ -405,7 +406,7 @@ async function burn(
   if (!conversion.isValid) {
     const why = conversion.discardedTracks.map((d) => d.reason).join(", ");
     compositor.destroy();
-    throw new Error(`Bu video dönüştürülemiyor (${why}).`);
+    throw new Error(W.cannotConvert(why));
   }
   conversion.onProgress = (progress) => {
     const sec = (performance.now() - started) / 1000;
@@ -510,12 +511,12 @@ async function burnAudio(
 ) {
   const audio = await input.getPrimaryAudioTrack();
   if (!audio) throw new Error("Bu dosyada ses yok.");
-  if (!(await audio.canDecode())) throw new Error(`Sesin kodlaması (${audio.codec ?? "bilinmiyor"}) bu tarayıcıda çözülemiyor.`);
+  if (!(await audio.canDecode())) throw new Error(W.audioCodec(audio.codec ?? W.unknownCodec));
   const codec = await getFirstEncodableAudioCodec(["aac", "opus"], {
     numberOfChannels: audio.numberOfChannels,
     sampleRate: audio.sampleRate,
   });
-  if (!codec) throw new Error("Bu tarayıcı MP4 için ses kodlayamıyor (AAC veya Opus gerekli).");
+  if (!codec) throw new Error(W.noAudioEncoder);
 
   const { width, height } = encode.size ?? AUDIO_VIDEO;
   const { fps } = AUDIO_VIDEO;

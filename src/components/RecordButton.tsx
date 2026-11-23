@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { clock } from "../lib/format";
+import { T } from "../i18n";
 
 const BASE =
   "inline-flex h-[34px] min-w-[34px] flex-none items-center justify-center gap-2 rounded-[17px] border transition-[background,border-color] duration-150";
@@ -41,11 +42,11 @@ export function RecordButton({
       <button
         className={`${ON} opacity-75`}
         onClick={onStop}
-        title="Model hazır olunca kayıt başlayacak. İptal etmek için tıkla."
-        aria-label="Kayıt beklemesini iptal et"
+        title={T.record.waitingTip}
+        aria-label={T.record.cancelWaiting}
       >
         <span className={STOP} aria-hidden />
-        <span className={TIME}>Model bekleniyor</span>
+        <span className={TIME}>{T.record.waiting}</span>
       </button>
     );
   }
@@ -53,7 +54,7 @@ export function RecordButton({
   return recording ? (
     <button
       className={`${ON} animate-rec-ring motion-reduce:animate-none`}
-      onClick={onStop} title="Kaydı durdur (R)" aria-label="Kaydı durdur">
+      onClick={onStop} title={T.record.stopTip} aria-label={T.record.stop}>
       <span className={STOP} aria-hidden />
       <span className={TIME}>{clock((now - since) / 1000)}</span>
     </button>
@@ -62,8 +63,8 @@ export function RecordButton({
       className={`${BASE} border-line bg-pane-2 p-0 hover:not-disabled:border-[rgba(239,107,86,0.6)] hover:not-disabled:bg-[rgba(239,107,86,0.12)] disabled:opacity-35`}
       onClick={onStart}
       disabled={!!disabledReason}
-      title={disabledReason ?? "Mikrofondan kaydet (R)"}
-      aria-label="Mikrofondan kaydet">
+      title={disabledReason ?? T.record.startTip}
+      aria-label={T.record.start}>
       <span className="size-3 rounded-full bg-mercan" aria-hidden />
     </button>
   );

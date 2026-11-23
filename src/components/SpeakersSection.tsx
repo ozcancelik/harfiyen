@@ -7,12 +7,14 @@ import { Progress } from "./Indicators";
 import { Menu, MenuGroup, MenuItem, MenuTitle } from "./Menu";
 import { OPT, OPT_TITLE, Select } from "./Select";
 import { Button, Hint, IconButton, Row, RowLabel, Section, SectionActions } from "./ui";
+import { T } from "../i18n";
+import { rich } from "../i18n/rich";
 
 type Count = "auto" | "2" | "3" | "4" | "5" | "6";
 
 const COUNTS: { value: Count; label: string }[] = [
-  { value: "auto", label: "Kendisi bulsun" },
-  ...(["2", "3", "4", "5", "6"] as const).map((n) => ({ value: n, label: `${n} kişi` })),
+  { value: "auto", label: T.speakers.auto },
+  ...(["2", "3", "4", "5", "6"] as const).map((n) => ({ value: n, label: T.speakers.people(n) })),
 ];
 
 /** A speaker's name, changed once the field is left or Enter is pressed. Keyed by the name, so it starts over when that changes. */
@@ -26,7 +28,7 @@ function NameField({ name, onRename }: { name: string; onRename: (name: string) 
     <input
       className="h-7 min-w-0 flex-1 rounded-ui-sm border border-line bg-bg px-2 text-[12.5px] text-fg outline-none focus:border-cini"
       value={value}
-      aria-label="Konuşmacının adı"
+      aria-label={T.speakers.name}
       onChange={(e) => setValue(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {
@@ -48,13 +50,13 @@ function MergeMenu({ names, from, onMerge }: { names: string[]; from: number; on
       onOpenChange={setOpen}
       width="w-[220px]"
       trigger={
-        <IconButton onClick={() => setOpen((o) => !o)} title="Başka biriyle birleştir" aria-label={`${names[from]} başka biriyle birleştir`}>
+        <IconButton onClick={() => setOpen((o) => !o)} title={T.speakers.mergeTip} aria-label={T.speakers.mergeLabel(names[from])}>
           <IconMore />
         </IconButton>
       }
     >
       <MenuGroup>
-        <MenuTitle>Aynı kişi, birleştir</MenuTitle>
+        <MenuTitle>{T.speakers.mergeTitle}</MenuTitle>
         {names.map((n, i) =>
           i === from ? null : (
             <MenuItem
@@ -104,12 +106,12 @@ export function SpeakersSection({
   const progress = speakersProgress(state);
   const talk = speakers ? talkTime(speakers) : [];
   return (
-    <Section title="Konuşmacılar">
+    <Section title={T.speakers.title}>
       <Row>
-        <RowLabel>Kaç kişi</RowLabel>
+        <RowLabel>{T.speakers.howMany}</RowLabel>
         <div className="min-w-0 flex-1">
           <Select<Count>
-            label="Kaç kişi konuşuyor"
+            label={T.speakers.howManyLabel}
             value={count}
             options={COUNTS}
             onChange={setCount}
@@ -123,10 +125,10 @@ export function SpeakersSection({
         </div>
       </Row>
       {progress && <Progress {...progress} />}
-      {state.status === "error" && <Hint>Konuşmacılar ayrılamadı: {state.message}</Hint>}
+      {state.status === "error" && <Hint>{T.speakers.failed} {state.message}</Hint>}
       <SectionActions>
         {progress ? (
-          <Button onClick={onCancel}>Durdur</Button>
+          <Button onClick={onCancel}>{T.speakers.stop}</Button>
         ) : (
           <>
             <Button
@@ -134,9 +136,9 @@ export function SpeakersSection({
               disabled={!!unavailable}
               onClick={() => onRun(count === "auto" ? undefined : Number(count))}
             >
-              {speakers ? "Yeniden ayır" : "Konuşmacıları ayır"}
+              {speakers ? T.speakers.rerun : T.speakers.run}
             </Button>
-            {speakers && <Button onClick={onClear}>Kaldır</Button>}
+            {speakers && <Button onClick={onClear}>{T.speakers.remove}</Button>}
           </>
         )}
       </SectionActions>
@@ -158,14 +160,11 @@ export function SpeakersSection({
         <Hint>{unavailable}</Hint>
       ) : speakers ? (
         <Hint>
-          Transkriptte her konuşmanın başında konuşanın adı yazar; adına tıklayıp o konuşmayı, satırın üstündeki kişi
-          düğmesiyle tek satırı başkasına verebilirsin. Aynı kişi iki kez çıktıysa ⋯ ile birleştir. ⌘Z ile geri alınır.
-          Videoda konuşanın adı için Altyazı sekmesindeki <b>Konuşanın adını göster</b>'i aç.
+          {rich(T.speakers.doneHint)}
         </Hint>
       ) : (
         <Hint>
-          Kimin ne zaman konuştuğunu sesinden ayırır; altyazı ve metin dışa aktarımlarında konuşanın adı yazar. Kaç kişi
-          konuştuğunu biliyorsan seçmen sonucu iyileştirir. İlk kullanımda yaklaşık 30 MB model indirilir.
+          {T.speakers.hint}
         </Hint>
       )}
     </Section>

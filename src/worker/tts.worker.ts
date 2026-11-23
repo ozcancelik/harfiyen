@@ -22,6 +22,7 @@ import { Ema, loadNormalizer, RATE, type EmaMeta } from "../tts/ema";
 import { Mini, type MiniManifest } from "../tts/mini";
 import { Supertonic, type SupertonicManifest } from "../tts/supertonic";
 import { fetchAll, fetchManifest } from "./modelStore";
+import { W } from "../i18n/worker";
 
 declare const self: DedicatedWorkerGlobalScope;
 
@@ -104,7 +105,7 @@ let adapter: GPUAdapter | null | undefined;
 async function load(jobId: number, model: VoiceModel): Promise<Speaker> {
   const pack = VOICE_PACKS[model];
   const { data: meta } = await fetchManifest<Record<string, any>>(packFileUrl(pack, pack.manifest));
-  if (!meta) throw new Error("Seslendirme modeli bulunamadı. Önce `npm run models` çalıştırılmalı.");
+  if (!meta) throw new Error(W.noTtsModel);
   const names = pack.files;
   const runtime = adapter === undefined ? [{ url: ortWasmUrl, size: ORT_WASM_SIZE, approx: true }] : [];
   const files = await fetchAll(

@@ -1,4 +1,5 @@
 import { Button, Hint, Section } from "./ui";
+import { formatNumber, T } from "../i18n";
 
 /** Whole-transcript moves, seconds; [ and ] (with Shift: the bigger one) are read in App. */
 export const SHIFT = 0.1;
@@ -11,7 +12,7 @@ const STEPS = [-SHIFT_BIG, -SHIFT, SHIFT, SHIFT_BIG];
  */
 export function TimingSection({ onShiftAll }: { onShiftAll: ((seconds: number) => void) | null }) {
   return (
-    <Section title="Zamanlama">
+    <Section title={T.timing.title}>
       <div className="flex flex-wrap gap-1.5">
         {STEPS.map((d) => (
           <Button
@@ -21,14 +22,13 @@ export function TimingSection({ onShiftAll }: { onShiftAll: ((seconds: number) =
             title={`${Math.abs(d) === SHIFT ? "" : "Shift + "}${d < 0 ? "[" : "]"}`}
           >
             {d > 0 ? "+" : "−"}
-            {String(Math.abs(d)).replace(".", ",")} sn
+            {formatNumber(Math.abs(d))} {T.common.seconds}
           </Button>
         ))}
       </div>
       <Hint>
-        Bütün altyazıyı, çevirisiyle birlikte öne ya da geriye alır; <b>[</b> ve <b>]</b>, Shift ile 0,5 sn. Tek bir
-        satırın ya da kelimenin zamanı için transkriptte satırın üstüne gelip saat simgesine tıkla. Her değişiklik
-        ⌘Z / Ctrl+Z ile geri alınır.
+        {T.timing.hintBefore} <b>[</b> {T.timing.hintAnd} <b>]</b>
+        {T.timing.hintAfter}
       </Hint>
     </Section>
   );

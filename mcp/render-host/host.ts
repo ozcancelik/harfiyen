@@ -11,6 +11,7 @@ import { DEFAULT_KINETIC, type KineticSettings } from "../../src/render/kinetic"
 import type { LogoLayer } from "../../src/render/logoLayer";
 import type { DubMix } from "../../src/tts/dub";
 import type { Encode, FromRender, ToRender } from "../../src/worker/render.worker";
+import { tellWorkerLocale } from "../../src/i18n";
 
 export interface BurnJob {
   words: Word[];
@@ -185,6 +186,7 @@ window.burn = async (job) => {
   const file = await sourceFile();
 
   const worker = new Worker(new URL("../../src/worker/render.worker.ts", import.meta.url), { type: "module" });
+  tellWorkerLocale(worker);
   const done = new Promise<{ file: File | null; size: number; elapsed: number }>((resolve, reject) => {
     worker.onmessage = (ev: MessageEvent<FromRender>) => {
       const m = ev.data;

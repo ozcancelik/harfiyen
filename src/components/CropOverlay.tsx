@@ -1,5 +1,6 @@
 import { useRef } from "react";
 import { ASPECTS, cropFor, dragCrop, framing, wholeCrop, type Aspect, type Crop, type Handle } from "../lib/crop";
+import { T } from "../i18n";
 
 /** A row of buttons, one of them pressed, on a dark pill over the video. */
 const GROUP = "inline-flex gap-0.5 rounded-full bg-black/70 p-0.5 shadow-[0_2px_10px_rgba(0,0,0,0.35)] backdrop-blur-md";
@@ -141,7 +142,7 @@ export function CropOverlay({
       )}
 
       <div className="pointer-events-none absolute inset-x-0 top-0 flex flex-wrap justify-center gap-1.5 p-2.5">
-        <div className={`${GROUP} pointer-events-auto`} role="radiogroup" aria-label="Kadraj oranı">
+        <div className={`${GROUP} pointer-events-auto`} role="radiogroup" aria-label={T.crop.aspect}>
           {ASPECTS.map((a) => (
             <button
               key={a.value}
@@ -150,25 +151,25 @@ export function CropOverlay({
               role="radio"
               aria-checked={draft.aspect === a.value}
               aria-pressed={draft.aspect === a.value}
-              title={a.title}
+              title={T.crop.aspects[a.value]}
               onClick={() => setAspect(a.value)}
             >
-              {a.label}
+              {a.value === "free" ? T.crop.free : a.value}
             </button>
           ))}
         </div>
         {fixed && (
-          <div className={`${GROUP} pointer-events-auto`} role="radiogroup" aria-label="Yerleşim">
+          <div className={`${GROUP} pointer-events-auto`} role="radiogroup" aria-label={T.crop.fit}>
             <button
               type="button"
               className={CHIP}
               role="radio"
               aria-checked={draft.fit === "fill"}
               aria-pressed={draft.fit === "fill"}
-              title="Kareyi doldurur, taşan kısım kırpılır"
+              title={T.crop.fillTip}
               onClick={() => onDraft({ ...draft, fit: "fill" })}
             >
-              Doldur
+              {T.crop.fill}
             </button>
             <button
               type="button"
@@ -176,25 +177,25 @@ export function CropOverlay({
               role="radio"
               aria-checked={draft.fit === "fit"}
               aria-pressed={draft.fit === "fit"}
-              title="Videonun tamamı karenin içine sığar"
+              title={T.crop.containTip}
               onClick={() => onDraft({ ...draft, fit: "fit" })}
             >
-              Sığdır
+              {T.crop.contain}
             </button>
           </div>
         )}
         {fixed && draft.fit === "fit" && (
-          <div className={`${GROUP} pointer-events-auto`} role="radiogroup" aria-label="Zemin">
+          <div className={`${GROUP} pointer-events-auto`} role="radiogroup" aria-label={T.crop.backdrop}>
             <button
               type="button"
               className={CHIP}
               role="radio"
               aria-checked={draft.backdrop === "blur"}
               aria-pressed={draft.backdrop === "blur"}
-              title="Boşluklarda videonun bulanık hâli"
+              title={T.crop.blurTip}
               onClick={() => onDraft({ ...draft, backdrop: "blur" })}
             >
-              Bulanık
+              {T.crop.blur}
             </button>
             <button
               type="button"
@@ -202,10 +203,10 @@ export function CropOverlay({
               role="radio"
               aria-checked={draft.backdrop === "black"}
               aria-pressed={draft.backdrop === "black"}
-              title="Boşluklar siyah"
+              title={T.crop.blackTip}
               onClick={() => onDraft({ ...draft, backdrop: "black" })}
             >
-              Siyah
+              {T.crop.black}
             </button>
           </div>
         )}
@@ -213,23 +214,23 @@ export function CropOverlay({
 
       <div className="pointer-events-none absolute inset-x-0 bottom-0 flex flex-wrap items-center justify-center gap-2 p-2.5">
         <span className="rounded-full bg-black/70 px-2.5 py-1 text-[11.5px] text-white/80 tabular-nums backdrop-blur-md">
-          {none ? "Kırpılmıyor" : `${size.width} × ${size.height}`}
+          {none ? T.crop.none : `${size.width} × ${size.height}`}
         </span>
         {!none && (
           <button
             type="button"
             className={`${ACTION} pointer-events-auto bg-black/70 text-white/80 hover:bg-black/85 hover:text-white`}
-            title="Videonun tamamı, kırpmadan"
+            title={T.crop.resetTip}
             onClick={() => onDraft(wholeCrop())}
           >
-            Sıfırla
+            {T.crop.reset}
           </button>
         )}
         <button type="button" className={`${ACTION} pointer-events-auto bg-black/70 text-white hover:bg-black/85`} onClick={onCancel}>
-          Vazgeç
+          {T.common.cancel}
         </button>
         <button type="button" className={`${ACTION} pointer-events-auto bg-cini text-white hover:brightness-110`} onClick={onDone}>
-          Bitti
+          {T.crop.done}
         </button>
       </div>
     </div>

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { IconClose } from "./icons";
+import { T } from "../i18n";
 
 /**
  * Shown when a service worker from a newer build takes over a page that runs
@@ -29,20 +30,20 @@ export function UpdateToast({ busy }: { busy: boolean }) {
       >
         <span className="size-2 flex-none rounded-full bg-firuze shadow-[0_0_8px_rgba(54,194,180,0.7)]" aria-hidden />
         <span className="min-w-0">
-          <span className="font-medium text-fg-strong">Yeni sürüm hazır</span>
-          {busy && <span className="text-fg-3"> · işlem sürüyor, yenileyince kesilir</span>}
+          <span className="font-medium text-fg-strong">{T.update.ready}</span>
+          {busy && <span className="text-fg-3"> · {T.update.busy}</span>}
         </span>
         <button
           type="button"
           className="flex-none rounded-full border-0 bg-cini px-3.5 py-1.5 font-medium text-white transition-colors hover:bg-cini-press"
           onClick={() => location.reload()}
         >
-          Yenile
+          {T.update.reload}
         </button>
         <button
           type="button"
           className="-ml-1 flex size-7 flex-none items-center justify-center rounded-full border-0 bg-raised p-0 text-fg transition-colors hover:bg-raised-hover hover:text-fg-strong"
-          aria-label="Kapat"
+          aria-label={T.common.close}
           onClick={() => setReady(false)}
         >
           <IconClose size={14} />

@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { IconCheck, IconTrash, IconUpDown } from "./icons";
+import { locale, T } from "../i18n";
 
 // Building blocks for option renderings (an option title turns white once selected).
 export const OPT = "flex min-w-0 items-center gap-2.5";
@@ -135,7 +136,7 @@ export function Select<T extends string>({
       const t = typed.current;
       t.text = now - t.at < 700 ? t.text + e.key : e.key;
       t.at = now;
-      const i = options.findIndex((o) => o.label.toLocaleLowerCase("tr").startsWith(t.text.toLocaleLowerCase("tr")));
+      const i = options.findIndex((o) => o.label.toLocaleLowerCase(locale).startsWith(t.text.toLocaleLowerCase(locale)));
       if (i >= 0) setActive(i);
     } else return;
     e.preventDefault();
@@ -214,21 +215,21 @@ export function Select<T extends string>({
                       type="button"
                       tabIndex={-1}
                       className="h-[22px] flex-none cursor-pointer rounded-ui-sm border-0 bg-mercan px-2 text-[12px] font-medium text-white hover:brightness-110"
-                      aria-label={`${o.label}: silmeyi onayla`}
+                      aria-label={T.select.confirmDelete(o.label)}
                       onClick={(e) => {
                         e.stopPropagation();
                         remove(o.value);
                       }}
                     >
-                      Sil
+                      {T.common.delete}
                     </button>
                   ) : (
                     <button
                       type="button"
                       tabIndex={-1}
                       className={`grid h-[22px] w-6 flex-none cursor-pointer place-items-center rounded-ui-sm border-0 bg-transparent p-0 text-fg-2 hover:bg-line hover:text-fg ${i === active ? "" : "opacity-0 [@media(hover:none)]:opacity-100"}`}
-                      title="Sil"
-                      aria-label={`${o.label}: sil`}
+                      title={T.common.delete}
+                      aria-label={T.select.deleteItem(o.label)}
                       onClick={(e) => {
                         e.stopPropagation();
                         remove(o.value);

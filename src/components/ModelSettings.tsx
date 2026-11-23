@@ -19,14 +19,16 @@ import {
 } from "../lib/modelLibrary";
 import { IconDownload, IconTrash } from "./icons";
 import { Button, Hint } from "./ui";
+import { T } from "../i18n";
+import { packText } from "../lib/modelText";
 
 // Settings → Modeller: what is downloaded, download or remove a model, free space.
 
 const GROUPS: { title: string; kinds: PackKind[] }[] = [
-  { title: "Yazıya dökme", kinds: ["asr"] },
-  { title: "Noktalama ve çeviri", kinds: ["punct", "mt"] },
-  { title: "Konuşmacılar", kinds: ["speakers"] },
-  { title: "Seslendirme", kinds: ["tts"] },
+  { title: T.modelSettings.asr, kinds: ["asr"] },
+  { title: T.modelSettings.punctMt, kinds: ["punct", "mt"] },
+  { title: T.modelSettings.speakers, kinds: ["speakers"] },
+  { title: T.modelSettings.tts, kinds: ["tts"] },
 ];
 
 interface Download {
@@ -74,7 +76,7 @@ export function ModelSettings({ active }: { active: boolean }) {
         setError(
           // fetch's own failure: the connection dropped.
           e instanceof TypeError
-            ? "Bağlantı kesildi. Yeniden indirince kaldığı yerden devam eder."
+            ? T.modelSettings.connectionLost
             : e instanceof Error
               ? e.message
               : String(e),
@@ -100,7 +102,7 @@ export function ModelSettings({ active }: { active: boolean }) {
     }
   };
 
-  if (!lib || !gpu) return <Hint>Modeller okunuyor…</Hint>;
+  if (!lib || !gpu) return <Hint>{T.modelSettings.loading}</Hint>;
 
   const busy = !!download || !!removing;
   const available = lib.packs.filter((s) => !unavailable(s.pack, gpu));
@@ -112,34 +114,33 @@ export function ModelSettings({ active }: { active: boolean }) {
     <div className="grid gap-5">
       <div className="grid gap-3 rounded-[10px] border border-line-soft bg-pane-2 p-3.5">
         <div className="flex flex-wrap items-baseline gap-x-5 gap-y-1">
-          <Stat label="Modeller" value={fileSize(lib.bytes)} />
-          {storage && <Stat label="Sitenin toplam kullanımı" value={fileSize(storage.usage)} />}
-          {storage && !!storage.quota && <Stat label="Tarayıcının ayırdığı alan" value={fileSize(storage.quota)} />}
+          <Stat label={T.modelSettings.models} value={fileSize(lib.bytes)} />
+          {storage && <Stat label={T.modelSettings.siteUsage} value={fileSize(storage.usage)} />}
+          {storage && !!storage.quota && <Stat label={T.modelSettings.quota} value={fileSize(storage.quota)} />}
         </div>
         {storage && (
           <Hint>
             {storage.persisted
-              ? "Kalıcı depolama açık: tarayıcı yer daraldığında bu siteyi kendiliğinden temizlemez."
-              : "Kalıcı depolama kapalı: disk dolarsa tarayıcı bu sitenin verilerini silebilir. Bir model indirildiğinde kalıcılık istenir."}
+              ? T.modelSettings.persisted
+              : T.modelSettings.notPersisted}
           </Hint>
         )}
         <div className="flex flex-wrap items-center gap-2">
           <Button disabled={busy || !toGet.length || lib.offline} onClick={() => start(toGet, true)}>
             <IconDownload size={14} />
-            {toGet.length ? `Uygun olanların hepsini indir (${fileSize(toGetBytes)})` : "Bu cihaza uygun modellerin hepsi indirildi"}
+            {toGet.length ? T.modelSettings.downloadAll(fileSize(toGetBytes)) : T.modelSettings.allDownloaded}
           </Button>
           {lib.stale.length > 0 && (
             <Button disabled={busy} onClick={() => remove("stale", () => clearStale(lib))}>
               {removing === "stale" ? <Spinner /> : null}
-              {removing === "stale" ? "Temizleniyor…" : `Eski dosyaları temizle (${fileSize(staleBytes)})`}
+              {removing === "stale" ? T.modelSettings.cleaning : T.modelSettings.cleanStale(fileSize(staleBytes))}
             </Button>
           )}
         </div>
         {download?.all && <Progress download={download} onCancel={() => abort.current?.abort()} />}
         {lib.offline && (
           <Hint>
-            Çevrimdışı görünüyorsun (sunucuya ulaşılamadı); şu an yeni model indirilemez ama &ldquo;İndirildi&rdquo; olanlar internet
-            olmadan çalışır.
+            {T.modelSettings.offline}
           </Hint>
         )}
         {error && <p className="m-0 text-[12px] text-mercan">{error}</p>}
@@ -174,8 +175,7 @@ export function ModelSettings({ active }: { active: boolean }) {
       ))}
 
       <Hint>
-        Modeller tarayıcının bu siteye ayırdığı alanda (Cache Storage) tutulur; ilk kullanımda kendiliğinden de iner.
-        Tarayıcı ayarlarından site verilerini silmek projeleri de siler; yalnızca modellerden yer açmak için buradan silin.
+        {T.modelSettings.storageHint}
       </Hint>
     </div>
   );
@@ -188,16 +188,16 @@ const Stat = ({ label, value }: { label: string; value: string }) => (
 );
 
 const STATUS: Record<PackState["status"], { label: string; tone: string }> = {
-  ready: { label: "İndirildi", tone: "text-firuze" },
-  update: { label: "Yeni sürümü var", tone: "text-wave-played" },
-  partial: { label: "Kısmen indirildi", tone: "text-wave-played" },
-  none: { label: "İndirilmedi", tone: "text-fg-3" },
+  ready: { label: T.modelSettings.ready, tone: "text-firuze" },
+  update: { label: T.modelSettings.update, tone: "text-wave-played" },
+  partial: { label: T.modelSettings.partial, tone: "text-wave-played" },
+  none: { label: T.modelSettings.none, tone: "text-fg-3" },
 };
 
 const ACTION: Record<Exclude<PackState["status"], "ready">, string> = {
-  update: "Güncelle",
-  partial: "Devam et",
-  none: "İndir",
+  update: T.modelSettings.doUpdate,
+  partial: T.modelSettings.doResume,
+  none: T.modelSettings.doDownload,
 };
 
 function PackRow({
@@ -234,34 +234,35 @@ function PackRow({
 }) {
   const { pack, status } = state;
   const st = STATUS[status];
+  const text = packText(pack);
 
   return (
     <div className="grid gap-2 px-3 py-2.5">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <div className="grid min-w-[200px] flex-1 gap-0.5">
           <span className="flex flex-wrap items-baseline gap-x-2">
-            <span className="text-[13px] font-medium text-fg">{pack.name}</span>
+            <span className="text-[13px] font-medium text-fg">{text.name}</span>
             <span className="text-[11.5px] text-fg-3 tabular-nums">
               {status === "partial" ? `${fileSize(state.have)} / ${fileSize(state.total)}` : fileSize(state.total)}
             </span>
             <span className={`text-[11.5px] ${st.tone}`}>{st.label}</span>
           </span>
-          <span className={`text-[12px] leading-normal ${why ? "text-mercan" : "text-fg-3"}`}>{why ?? pack.note}</span>
+          <span className={`text-[12px] leading-normal ${why ? "text-mercan" : "text-fg-3"}`}>{why ?? text.note}</span>
         </div>
         {download ? (
-          <Button onClick={onCancel}>Durdur</Button>
+          <Button onClick={onCancel}>{T.modelSettings.stop}</Button>
         ) : removing ? (
           <Button disabled>
-            <Spinner /> Siliniyor…
+            <Spinner /> {T.modelSettings.deleting}
           </Button>
         ) : confirming ? (
           <div className="flex flex-wrap items-center gap-2">
             <span className="text-[12px] text-fg-2">
-              {freed ? `${fileSize(freed)} yer açılır.` : "Dosyalarını başka modeller de kullanıyor."} Silinsin mi?
+              {freed ? T.modelSettings.frees(fileSize(freed)) : T.modelSettings.shared} {T.modelSettings.confirmDelete}
             </span>
-            <Button onClick={onKeep}>Vazgeç</Button>
+            <Button onClick={onKeep}>{T.common.cancel}</Button>
             <Button variant="danger" onClick={onRemove}>
-              <IconTrash size={14} /> Sil
+              <IconTrash size={14} /> {T.common.delete}
             </Button>
           </div>
         ) : (
@@ -273,7 +274,7 @@ function PackRow({
             )}
             {status !== "none" && (
               <Button disabled={busy} onClick={onAskRemove}>
-                <IconTrash size={14} /> Sil
+                <IconTrash size={14} /> {T.common.delete}
               </Button>
             )}
           </div>
@@ -301,7 +302,7 @@ function Progress({ download, onCancel }: { download: Download; onCancel?: () =>
       <span className="tabular-nums">
         {fileSize(download.loaded)} / {fileSize(download.total)}
       </span>
-      {onCancel && <Button onClick={onCancel}>Durdur</Button>}
+      {onCancel && <Button onClick={onCancel}>{T.modelSettings.stop}</Button>}
     </div>
   );
 }

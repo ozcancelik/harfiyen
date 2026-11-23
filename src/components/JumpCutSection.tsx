@@ -1,6 +1,8 @@
 import type { JumpCut } from "../lib/cuts";
 import { clock, duration as fmtDuration } from "../lib/format";
 import { Hint, Range, Row, RowLabel, Section, Switch } from "./ui";
+import { formatNumber, T } from "../i18n";
+import { rich } from "../i18n/rich";
 
 /** What the jump cut does to the video: how many cuts, and its length before and after. */
 export interface JumpCutSummary {
@@ -9,7 +11,7 @@ export interface JumpCutSummary {
   after: number;
 }
 
-const secs = (s: number) => `${s.toFixed(2).replace(/0$/, "").replace(".", ",")} sn`;
+const secs = (s: number) => `${formatNumber(Number(s.toFixed(2)))} ${T.common.seconds}`;
 
 /** A value in seconds beside its slider ("0,15 sn" is wider than RowValue). */
 const Secs = ({ value }: { value: number }) => (
@@ -38,39 +40,39 @@ export function JumpCutSection({
   const set = (p: Partial<JumpCut>) => onChange({ ...value, ...p });
   const off = !!unavailable;
   return (
-    <Section title="Metinden kurgu ve boşluklar">
+    <Section title={T.jumpCut.title}>
       <Row>
-        <RowLabel wide>Sessizlikleri otomatik at</RowLabel>
+        <RowLabel wide>{T.jumpCut.auto}</RowLabel>
         <Switch checked={value.on} disabled={off} onChange={(e) => set({ on: e.target.checked })} />
       </Row>
       <Row>
-        <RowLabel>En kısa</RowLabel>
+        <RowLabel>{T.jumpCut.shortest}</RowLabel>
         <Range
           min={0.3}
           max={2}
           step={0.1}
           value={value.gap}
           disabled={off}
-          aria-label="Kesilecek en kısa sessizlik"
+          aria-label={T.jumpCut.shortestLabel}
           onChange={(e) => set({ gap: Number(e.target.value) })}
         />
         <Secs value={value.gap} />
       </Row>
       <Row>
-        <RowLabel>Pay</RowLabel>
+        <RowLabel>{T.jumpCut.pad}</RowLabel>
         <Range
           min={0}
           max={0.4}
           step={0.05}
           value={value.pad}
           disabled={off}
-          aria-label="Konuşmanın iki yanında bırakılan sessizlik"
+          aria-label={T.jumpCut.padLabel}
           onChange={(e) => set({ pad: Number(e.target.value) })}
         />
         <Secs value={value.pad} />
       </Row>
       <Row>
-        <RowLabel wide>Dolgu sesleri (ııı, eee)</RowLabel>
+        <RowLabel wide>{T.jumpCut.fillers}</RowLabel>
         <Switch checked={value.fillers} disabled={off || !value.on} onChange={(e) => set({ fillers: e.target.checked })} />
       </Row>
       {unavailable ? (
@@ -78,9 +80,9 @@ export function JumpCutSection({
       ) : (value.on || hasManualCuts) && summary ? (
         <Hint>
           {summary.count
-            ? `${summary.count} yer kesiliyor, video ${fmtDuration(summary.before - summary.after)} kısalıyor: ${clock(summary.before)} → ${clock(summary.after)}.`
-            : "Bu ayarlarla kesilecek boşluk yok."}{" "}
-          Oynatırken kesilen yerler atlanır, zaman çizelgesinde soluk görünür.
+            ? T.jumpCut.summary(summary.count, fmtDuration(summary.before - summary.after), clock(summary.before), clock(summary.after))
+            : T.jumpCut.nothing}{" "}
+          {T.jumpCut.skipped}
           {hasManualCuts && onRestoreManual && (
             <>
               {" "}
@@ -89,16 +91,14 @@ export function JumpCutSection({
                 onClick={onRestoreManual}
                 className="cursor-pointer border-0 bg-transparent p-0 font-medium text-cini underline underline-offset-2 hover:text-fg"
               >
-                El ile yapılan kesimleri geri al
+                {T.jumpCut.restoreManual}
               </button>
             </>
           )}
         </Hint>
       ) : (
         <Hint>
-          Transkriptte kelimeleri seçip <b>Delete</b> ile (veya <b>Kurgu</b> moduyla) videodan kesebilir, <b>⏸</b>{" "}
-          rozetlerine tıklayarak uzun sessizlikleri kısaltabilirsin. Silinen yerler üstü çizili kalır; tekrar tıklayınca
-          geri gelir.
+          {rich(T.jumpCut.hint)}
         </Hint>
       )}
     </Section>
