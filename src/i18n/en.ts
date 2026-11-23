@@ -24,11 +24,8 @@ export const en: Messages = {
   appearance: {
     theme: "Theme",
     system: "System",
-    systemNote: "Follows your computer's or phone's theme.",
     light: "Light",
-    lightNote: "Light background, dark text.",
     dark: "Dark",
-    darkNote: "Dark background, light text.",
     playerNote: "The area around the player stays dark in both themes, so the video's colours look right.",
     language: "Language",
     languageSystem: "Browser language",

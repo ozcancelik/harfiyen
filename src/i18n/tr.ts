@@ -31,11 +31,8 @@ export const tr = {
   appearance: {
     theme: "Tema",
     system: "Sistem",
-    systemNote: "Bilgisayarın ya da telefonun temasını izler.",
     light: "Açık",
-    lightNote: "Açık zemin, koyu yazı.",
     dark: "Koyu",
-    darkNote: "Koyu zemin, açık yazı.",
     playerNote: "Oynatıcının çevresi her iki temada da koyu kalır; videonun renkleri koyu zeminde doğru görünür.",
     language: "Dil",
     languageSystem: "Tarayıcının dili",
