@@ -168,6 +168,8 @@ export const deleteProject = (id: string) =>
 /** A project's dub as stored: its speech at DUB_RATE in 16 bits, and what it was made from (see useDubber). */
 export interface StoredDub {
   voice: Voice;
+  /** Per speaker, the voice they were read in, when the speakers were read in different voices. */
+  voices?: Voice[];
   /** dubKey() of the words it reads. */
   key: string;
   end: number;
@@ -336,6 +338,7 @@ export function projectToFile(p: Project): string {
       speakers: {
         names: p.speakers.names,
         turns: p.speakers.turns.map((t) => ({ start: r(t.start), end: r(t.end), speaker: t.speaker })),
+        ...(p.speakers.voices && { voices: p.speakers.voices }),
       },
     }),
     peaks: toBase64(p.peaks),

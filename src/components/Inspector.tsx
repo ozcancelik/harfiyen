@@ -99,6 +99,7 @@ export function Inspector({
   onVoice,
   preview,
   onListen,
+  speakerVoices,
   translate,
   translation,
   translationLang,
@@ -174,7 +175,8 @@ export function Inspector({
   voice: Voice;
   onVoice: (v: Voice) => void;
   preview: PreviewState;
-  onListen: () => void;
+  onListen: (speaker?: number) => void;
+  speakerVoices: ComponentProps<typeof DubPanel>["speakerVoices"];
   translate: TranslateState;
   /** The job has a translation. */
   translation: boolean;
@@ -349,6 +351,7 @@ export function Inspector({
             onVoice={onVoice}
             preview={preview}
             onListen={onListen}
+            speakerVoices={speakerVoices}
             translation={translation}
             translationLang={translationLang}
             sourceLang={sourceLang}

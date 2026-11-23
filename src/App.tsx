@@ -148,10 +148,12 @@ import {
   fitVoice,
   MAX_ORIGINAL,
   sameVoice,
+  sameVoices,
   storedDub,
   textFromWords,
   useDubber,
   useDubPlayback,
+  voiceFor,
   wordsFromText,
   type Voice,
 } from "./lib/useDubber";
@@ -178,6 +180,7 @@ import {
   labelWords,
   merge as mergeSpeakers,
   rename as renameSpeaker,
+  setVoice as setSpeakerVoice,
   type Speakers,
 } from "./lib/speakers";
 import {
@@ -194,6 +197,7 @@ import { modelSize } from "./lib/modelText";
 
 const EMPTY_BANDS = new Float32Array(0);
 const NO_CUTS: TimeRange[] = [];
+const NO_VOICES: Voice[] = [];
 /** Play and mute in the transport bar. */
 const TP_BTN =
   "grid size-8 flex-none place-items-center rounded-ui border-0 bg-transparent text-fg transition-all duration-150 ease-[ease] hover:not-disabled:bg-raised hover:not-disabled:text-fg-strong disabled:opacity-35 max-[860px]:size-10";
@@ -698,7 +702,8 @@ export function App() {
               : [];
         restoreDub(
           d,
-          read,
+          // Read in the speakers' own voices: its words carried their speaker.
+          d.voices?.length ? labelWords(read, j.speakers) : read,
           dubBySentence(d.voice.lang, j.options.lang ?? "tr"),
         );
       })
@@ -1060,7 +1065,21 @@ export function App() {
   const fileDuration = player.duration || job?.duration || 0;
   /** Where the dub must be over by: the trim's end, or the file's. */
   const dubEnd = trim?.end ?? fileDuration;
-  const dubWordsKey = useMemo(() => dubKey(dubWords), [dubWords]);
+  /**
+   * Per speaker, the voice they are dubbed in; empty while everyone is read in the one voice (the dub then reads
+   * as it always did, a caption line or a sentence at a time, whoever says it).
+   */
+  const speakerVoices = useMemo(() => {
+    if (textMode || !speakers?.voices || speakers.names.length < 2) return NO_VOICES;
+    const all = speakers.names.map((_, i) => voiceFor(voice, speakers.voices?.[i]));
+    return all.some((v) => !sameVoice(v, voice)) ? all : NO_VOICES;
+  }, [textMode, speakers, voice]);
+  /** The words the dub reads, carrying their speaker when the speakers have voices of their own. */
+  const dubRead = useMemo(
+    () => (speakerVoices.length ? labelWords(dubWords, speakers) : dubWords),
+    [speakerVoices, dubWords, speakers],
+  );
+  const dubWordsKey = useMemo(() => dubKey(dubRead), [dubRead]);
   const textEdited =
     isTts &&
     voice.lang === sourceLang &&
@@ -1070,6 +1089,7 @@ export function App() {
     (!!dub &&
       (dub.key !== dubWordsKey ||
         !sameVoice(dub.voice, voice) ||
+        !sameVoices(dub.voices, speakerVoices) ||
         (!textMode && dub.end !== dubEnd)));
   /**
    * With the dub on and captions in its language, the captions follow the dub: its words at the times it says
@@ -1422,11 +1442,13 @@ export function App() {
     }
     dubProject.current = current?.id ?? null;
     dubber.dub(
-      read,
+      speakerVoices.length ? labelWords(read, speakers) : read,
       fileDuration,
       dubEnd,
       voice,
       dubBySentence(voice.lang, sourceLang),
+      undefined,
+      speakerVoices,
     );
   };
   const find = useFind(shown, lang);
@@ -2632,15 +2654,33 @@ export function App() {
           voice={voice}
           onVoice={changeVoice}
           preview={dubber.preview}
-          onListen={() =>
-            dubber.listen(
-              dubWords,
-              voice,
-              dubBySentence(voice.lang, sourceLang),
-              textMode && (!isTts || voice.lang === sourceLang)
-                ? customText
-                : undefined,
-            )
+          onListen={(speaker) =>
+            speaker === undefined
+              ? dubber.listen(
+                  dubWords,
+                  voice,
+                  dubBySentence(voice.lang, sourceLang),
+                  textMode && (!isTts || voice.lang === sourceLang)
+                    ? customText
+                    : undefined,
+                )
+              : dubber.listen(
+                  labelWords(dubWords, speakers),
+                  voiceFor(voice, speakers?.voices?.[speaker]),
+                  dubBySentence(voice.lang, sourceLang),
+                  undefined,
+                  speaker,
+                )
+          }
+          speakerVoices={
+            !textMode && speakers && speakers.names.length > 1
+              ? {
+                  names: speakers.names,
+                  voices: speakers.names.map((_, i) => speakers.voices?.[i] ?? null),
+                  onChange: (i, v) =>
+                    job && setSpeakers(job.id, setSpeakerVoice(speakers, i, v)),
+                }
+              : null
           }
           translate={translator.state}
           translation={!!translation}

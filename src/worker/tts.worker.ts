@@ -11,7 +11,7 @@
 // faster, as far as the model allows, from the last back. What still runs over is reported, so a line can be
 // shortened.
 
-import type { MtLang } from "../engine/languages";
+import type { DubLang, Voice, VoiceModel } from "../tts/voice";
 import * as ort from "onnxruntime-web/webgpu";
 import ortWasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 import ortMjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
@@ -30,24 +30,11 @@ export interface DubLine {
   start: number;
   end: number;
   text: string;
+  /** Read in this voice instead of the dub's: another speaker's. */
+  voice?: Voice;
 }
 
-/** The text-to-speech models; Supertonic is the only one that reads a language other than Turkish. */
-export type VoiceModel = "ema" | "mini" | "ahenk" | "supertonic";
-
-/** The language the dub is read in: the transcript's, or its translation. */
-export type DubLang = MtLang;
-
-export interface Voice {
-  lang: DubLang;
-  model: VoiceModel;
-  /** One of Supertonic's voices (M1–M5, F1–F5); the other models have one voice each. */
-  style: string;
-  /** Semitones; below 0 is deeper. */
-  pitch: number;
-  /** The same seed gives the same reading. */
-  seed: number;
-}
+export type { DubLang, Voice, VoiceModel };
 
 /** The last line heard runs past the end by `seconds`, even moved and sped up; it starts at `start` in the media. */
 export interface DubOverflow {
@@ -221,10 +208,21 @@ async function speak(speaker: Speaker, text: string, voice: Voice, speed = 1) {
 
 async function dub(jobId: number, lines: DubLine[], duration: number, end: number, voice: Voice) {
   const started = performance.now();
-  const speaker = await getSpeaker(jobId, voice.model);
-  const st = voice.model === "supertonic";
-  const maxSpeed = st ? MAX_SPEED_SUPERTONIC : MAX_SPEED;
-  const lead = st ? LEAD_SUPERTONIC : 0;
+  // Every model the dub needs is ready before the first line, so a second speaker's download does not stall it
+  // halfway.
+  const models = [...new Set([voice.model, ...lines.map((l) => l.voice?.model ?? voice.model)])];
+  for (const m of models) await getSpeaker(jobId, m);
+  /** The voice a line is read in, its model, and how far that model may be sped up or start early. */
+  const readerOf = async (line: DubLine) => {
+    const v = line.voice ?? voice;
+    const st = v.model === "supertonic";
+    return {
+      voice: v,
+      speaker: await getSpeaker(jobId, v.model),
+      maxSpeed: st ? MAX_SPEED_SUPERTONIC : MAX_SPEED,
+      lead: st ? LEAD_SUPERTONIC : 0,
+    };
+  };
   const clips: DubClip[] = [];
   /** Per clip: its line, and its length at the model's own pace and how much faster it was read. */
   const made: { line: number; natural: number; speed: number }[] = [];
@@ -235,7 +233,8 @@ async function dub(jobId: number, lines: DubLine[], duration: number, end: numbe
     if (cancelled.has(jobId)) return post({ type: "cancelled", jobId });
     post({ type: "progress", jobId, done: i, total: lines.length });
     const line = lines[i];
-    let audio = await speak(speaker, line.text, voice);
+    const { voice: v, speaker, maxSpeed, lead } = await readerOf(line);
+    let audio = await speak(speaker, line.text, v);
     const seconds = audio.length / RATE;
     if (!timed) {
       if (!audio.length) continue;
@@ -252,7 +251,7 @@ async function dub(jobId: number, lines: DubLine[], duration: number, end: numbe
     let speed = 1;
     if (seconds > room && room > 0) {
       speed = Math.min(maxSpeed, seconds / room);
-      audio = await speak(speaker, line.text, voice, speed);
+      audio = await speak(speaker, line.text, v, speed);
     }
     if (!audio.length) continue;
     clips.push({ line: i, start, audio });
@@ -282,9 +281,10 @@ async function dub(jobId: number, lines: DubLine[], duration: number, end: numbe
     for (let k = last; k >= 0 && over > 0.05; k--) {
       const m = made[k];
       if (lines[m.line].start < end - TAIL) break;
+      const { voice: v, speaker, maxSpeed } = await readerOf(lines[m.line]);
       if (m.speed >= maxSpeed) continue;
       if (cancelled.has(jobId)) return post({ type: "cancelled", jobId });
-      const audio = await speak(speaker, lines[m.line].text, voice, maxSpeed);
+      const audio = await speak(speaker, lines[m.line].text, v, maxSpeed);
       if (!audio.length) continue;
       clips[k].audio = audio;
       m.speed = maxSpeed;

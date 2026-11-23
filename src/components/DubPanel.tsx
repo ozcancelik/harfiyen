@@ -1,4 +1,4 @@
-import type { RefObject } from "react";
+import { useState, type RefObject } from "react";
 import type { SpeechLang } from "../engine";
 import { MT_LANGS } from "../engine/languages";
 import { hasTranslation as canTranslateLang } from "../lib/lang";
@@ -12,7 +12,9 @@ import {
   type PreviewState,
   type Voice,
   type VoiceModel,
+  voiceFor,
 } from "../lib/useDubber";
+import { speakerColor } from "../lib/speakers";
 import { STUDIO } from "./CaptionStudio";
 import { Progress } from "./Indicators";
 import { OPT_NOTE, OPT_TEXT, OPT_TITLE, Select, type Option } from "./Select";
@@ -105,6 +107,31 @@ const PITCHES = [
   { pitch: 3, label: T.dub.high },
 ];
 
+/** "main" for the dub's own voice, else a speaker's number. */
+type Whose = "main" | `${number}`;
+
+/** A short name for a voice, to tell speakers' voices apart in the list. */
+function voiceName(v: Voice) {
+  if (v.model === "supertonic") return STYLES[v.style]?.name ?? v.style;
+  const pitch = v.pitch ? ` ${v.pitch > 0 ? "+" : "−"}${Math.abs(v.pitch)}` : "";
+  return `${MODELS[v.model].name}${pitch}`;
+}
+
+/**
+ * A voice for a speaker given one of their own, unlike the others': with Supertonic the first of its voices no one
+ * has yet, the other sex's first; with a model of one voice, the same voice higher or deeper.
+ */
+function suggestVoice(main: Voice, taken: Voice[]): Voice {
+  if (main.model === "supertonic") {
+    const other = main.style.startsWith("M") ? "F" : "M";
+    const order = Object.keys(STYLES).sort((a, b) => Number(b[0] === other) - Number(a[0] === other));
+    const style = order.find((st) => !taken.some((v) => v.model === "supertonic" && v.style === st));
+    return { ...main, style: style ?? main.style };
+  }
+  const pitch = [3, -2.5, 1.5, -1.5, 2, -1].find((p) => !taken.some((v) => v.model === main.model && v.pitch === p));
+  return { ...main, pitch: pitch ?? main.pitch };
+}
+
 const PRESET =
   "h-[26px] flex-1 rounded-ui border border-line bg-raised text-[12px] text-fg-2 hover:not-disabled:text-fg aria-pressed:border-cini aria-pressed:text-fg-strong disabled:opacity-45";
 
@@ -135,6 +162,7 @@ export function DubPanel({
   onVoice,
   preview,
   onListen,
+  speakerVoices,
   translation,
   translationLang,
   sourceLang,
@@ -169,7 +197,17 @@ export function DubPanel({
   voice: Voice;
   onVoice: (v: Voice) => void;
   preview: PreviewState;
-  onListen: () => void;
+  /** Reads a line in the voice being set: the first line, or the first `speaker` says. */
+  onListen: (speaker?: number) => void;
+  /**
+   * The speakers, when there is more than one: each may be dubbed in a voice of their own (null: in `voice`).
+   * Null when the speakers were not told apart.
+   */
+  speakerVoices?: {
+    names: string[];
+    voices: (Voice | null)[];
+    onChange: (speaker: number, voice: Voice | null) => void;
+  } | null;
   /** The job has a translation, into `translationLang`. */
   translation: boolean;
   translationLang: string | null;
@@ -192,7 +230,16 @@ export function DubPanel({
   const translating = translateProgress(translate);
   // While translating for the dub too: it starts with the voice chosen when it was asked for.
   const working = state.status === "download" || state.status === "running" || !!translating;
-  const setVoice = (v: Partial<Voice>) => onVoice({ ...voice, ...v });
+  // Whose voice the section below sets: the dub's own, or one speaker's.
+  const [whosePick, setWhose] = useState<Whose>("main");
+  const who = speakerVoices && whosePick !== "main" && Number(whosePick) < speakerVoices.names.length ? Number(whosePick) : null;
+  const own = who !== null ? (speakerVoices!.voices[who] ?? null) : null;
+  /** The voice the section below shows and sets. */
+  const editing = own ? voiceFor(voice, own) : voice;
+  /** Read in the dub's own voice, with none of their own yet. */
+  const inMain = who !== null && !own;
+  const setVoice = (v: Partial<Voice>) =>
+    who !== null && own ? speakerVoices!.onChange(who, { ...editing, ...v }) : onVoice({ ...voice, ...v });
   const model = MODELS[voice.model];
   // A dub in the other language reads the translation into it.
   const fromTranslation = (!textMode || canTranslateDub) && voice.lang !== sourceLang;
@@ -202,8 +249,20 @@ export function DubPanel({
   // The one button translates first.
   const needsTranslation = fromTranslation && !hasTranslation && translatable;
   const ready = textMode && !fromTranslation ? customText.trim().length > 0 : needsTranslation ? canTranslateDub : canDub;
+  // The language is the dub's, whoever's voice is being set.
   const setLang = (lang: DubLang) =>
-    setVoice({ lang, model: LANG_MODELS[lang].includes(voice.model) ? voice.model : LANG_MODELS[lang][0] });
+    onVoice({ ...voice, lang, model: LANG_MODELS[lang].includes(voice.model) ? voice.model : LANG_MODELS[lang][0] });
+  const whoseOptions: Option<Whose>[] = speakerVoices
+    ? [
+        { value: "main", label: T.dub.mainVoice },
+        ...speakerVoices.names.map((name, i) => ({ value: `${i}` as Whose, label: name })),
+      ]
+    : [];
+  const giveOwn = () => {
+    if (!speakerVoices || who === null) return;
+    const taken = [voice, ...speakerVoices.voices.map((v) => voiceFor(voice, v))];
+    speakerVoices.onChange(who, suggestVoice(voice, taken));
+  };
   const modelOptions = LANG_MODELS[voice.lang].map((id) => ({ value: id, label: MODELS[id].name }));
   return (
     <div className={STUDIO}>
@@ -334,11 +393,66 @@ export function DubPanel({
         )}
       </Section>
       <Section title={T.dub.voice}>
+        {speakerVoices && (
+          <>
+            <RowGroup>
+              <RowLabel>{T.dub.whose}</RowLabel>
+              <Select<Whose>
+                label={T.dub.whoseLabel}
+                value={who === null ? "main" : `${who}`}
+                options={whoseOptions}
+                onChange={setWhose}
+                disabled={working}
+                render={(o, inList) => {
+                  const i = o.value === "main" ? null : Number(o.value);
+                  const v = i === null ? voice : speakerVoices.voices[i];
+                  return (
+                    <span className="flex min-w-0 items-center gap-2">
+                      {i !== null && (
+                        <span className="size-2 shrink-0 rounded-full" style={{ background: speakerColor(i) }} />
+                      )}
+                      <span className={OPT_TEXT}>
+                        <span className={OPT_TITLE}>{o.label}</span>
+                        {inList && (
+                          <span className={OPT_NOTE}>
+                            {i === null ? T.dub.mainVoiceNote : v ? voiceName(voiceFor(voice, v)) : T.dub.mainVoice}
+                          </span>
+                        )}
+                      </span>
+                    </span>
+                  );
+                }}
+              />
+            </RowGroup>
+            <Hint>
+              {who === null
+                ? T.dub.speakersHint
+                : inMain
+                  ? T.dub.speakerInMain(speakerVoices.names[who])
+                  : T.dub.speakerOwn(speakerVoices.names[who])}
+            </Hint>
+            {who !== null && (
+              <SectionActions>
+                {inMain ? (
+                  <Button disabled={working} onClick={giveOwn}>
+                    {T.dub.giveOwn}
+                  </Button>
+                ) : (
+                  <Button disabled={working} onClick={() => speakerVoices.onChange(who, null)}>
+                    {T.dub.backToMain}
+                  </Button>
+                )}
+              </SectionActions>
+            )}
+          </>
+        )}
+        {!inMain && (
+          <>
         <RowGroup>
           <RowLabel>{T.dub.model}</RowLabel>
           <Select<VoiceModel>
             label={T.dub.modelLabel}
-            value={voice.model}
+            value={editing.model}
             options={modelOptions}
             onChange={(id) => setVoice({ model: id })}
             disabled={working}
@@ -357,12 +471,12 @@ export function DubPanel({
             )}
           />
         </RowGroup>
-        {voice.model === "supertonic" && (
+        {editing.model === "supertonic" && (
           <RowGroup>
             <RowLabel>{T.dub.voice}</RowLabel>
             <Select<string>
               label={T.dub.supertonicVoice}
-              value={voice.style}
+              value={editing.style}
               options={STYLE_OPTIONS}
               onChange={(style) => setVoice({ style })}
               disabled={working}
@@ -378,7 +492,7 @@ export function DubPanel({
           </RowGroup>
         )}
         {/* Supertonic has ten voices instead, and its pitch shift would speed it up past where it stays clear. */}
-        {voice.model !== "supertonic" && (
+        {editing.model !== "supertonic" && (
           <>
             <RowGroup role="group" aria-label={T.dub.presets}>
               <RowLabel>{T.dub.tone}</RowLabel>
@@ -387,7 +501,7 @@ export function DubPanel({
                   key={p.pitch}
                   type="button"
                   className={PRESET}
-                  aria-pressed={voice.pitch === p.pitch}
+                  aria-pressed={editing.pitch === p.pitch}
                   disabled={working}
                   onClick={() => setVoice({ pitch: p.pitch })}
                 >
@@ -401,13 +515,13 @@ export function DubPanel({
                 min={-4}
                 max={4}
                 step={0.5}
-                value={voice.pitch}
+                value={editing.pitch}
                 disabled={working}
                 onChange={(e) => setVoice({ pitch: Number(e.target.value) })}
                 onDoubleClick={() => setVoice({ pitch: DEFAULT_VOICE.pitch })}
               />
               <RowValue>
-                {voice.pitch > 0 ? `+${voice.pitch}` : voice.pitch}
+                {editing.pitch > 0 ? `+${editing.pitch}` : editing.pitch}
               </RowValue>
             </Row>
             <Hint>
@@ -421,7 +535,7 @@ export function DubPanel({
             type="number"
             min={0}
             className="h-6.5 w-0 min-w-0 flex-1 rounded-ui border border-line bg-bg px-2 text-[12.5px] text-fg tabular-nums"
-            value={voice.seed}
+            value={editing.seed}
             disabled={working}
             aria-label="Seed"
             onChange={(e) =>
@@ -442,8 +556,10 @@ export function DubPanel({
         <Hint>
           {T.dub.seedHint}
         </Hint>
+          </>
+        )}
         <SectionActions>
-          <Button disabled={working || busy} onClick={onListen}>
+          <Button disabled={working || busy} onClick={() => onListen(who ?? undefined)}>
             {previewLabel(preview)}
           </Button>
         </SectionActions>
