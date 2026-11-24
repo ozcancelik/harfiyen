@@ -481,6 +481,10 @@ export const tr = {
     capsOnly: 'Bu yazı tipinde küçük harf yok. "i" ile "ı" karışmasın diye altyazı hep büyük harfle yazılır.',
     layout: "Yerleşim",
     position: "Konum",
+    avoidFaces: "Yüzlerden uzak tut",
+    avoidFacesHint:
+      "Bir yüzü kapatacak satır yukarı ya da aşağı kayar; yüze hafifçe değmesi kaydırmaz. Kayan satırlar mümkünse bir öncekinin yerinde durur.",
+    avoidFacesOff: "Altyazı hep seçilen konumda durur, yüzlerin üstüne düşebilir.",
     color: "Renk",
     textColor: "Yazı",
     accent: "Vurgu",
@@ -727,6 +731,8 @@ export const tr = {
     default: "Seslendirme sesi.",
     "tts-ahenk": "Seslendirme sesi; rakamları, tarihleri ve kısaltmaları en iyi okuyan.",
     "tts-supertonic": "Seslendirme sesi; Türkçe, İngilizce, Almanca, Fransızca, İspanyolca ve Rusça okur.",
+    "tts-chatterbox":
+      "Seslendirme sesi; altı dilin hepsini okur, başka dile seslendirmede konuşmacıları videodaki kendi sesleriyle okur. Ekran kartı gerekir.",
   } as Record<string, string> & { default: string },
   packs: {
     punct: { name: "Noktalama", note: "Seda'nın dökümüne nokta, virgül, büyük harf ve kesme işareti ekler." },
@@ -861,6 +867,20 @@ export const tr = {
     ahenkShort: "Rakam, tarih ve kısaltmaları en iyi okur; biraz yavaş.",
     supertonicNote: "Supertone'un 31 dilde okuyan metin okuma modeli (OpenRAIL-M); on ses arasından seçilir.",
     supertonicShort: "İngilizce ve Türkçe, on ses; büyük indirme.",
+    chatterboxNote:
+      "Resemble AI'ın 23 dilde okuyan metin okuma modeli Chatterbox (MIT). Başka dile seslendirmede her konuşmacıyı videodaki kendi sesiyle okuyabilir. Ekran kartında çalışır; satırları konuşmanın kendisinden yaklaşık iki kat uzun sürede üretir.",
+    chatterboxShort: "En doğal ses; başka dilde konuşanın kendi sesi. Ekran kartı gerekir, yavaş.",
+    chatterboxVoice: "Chatterbox sesi",
+    chatterboxGpu: (why: string) => `Chatterbox bu cihazda çalışmaz: ${why}`,
+    ownVoice: "Videodaki kendi sesi",
+    ownVoiceNote: "Her konuşmacı videodaki sesiyle okunur",
+    presetMale: "Hazır erkek sesi",
+    presetFemale: "Hazır kadın sesi",
+    presetNote: "Videodan bağımsız, sabit bir ses",
+    ownVoiceHint:
+      "Her konuşmacının sesi, videoda başkası araya girmeden en uzun konuştuğu yerden alınır (en çok 10 sn). Sesi yalnızca başka dile seslendirmede kullanılır; video sesinin dışına çıkmaz.",
+    ownSameLang:
+      "Videodaki ses yalnızca başka dile seslendirmede kullanılır; aynı dilde hazır erkek sesi okur. Seslendirme dilini değiştir ya da hazır bir ses seç.",
     male: "Erkek",
     female: "Kadın",
     voices: {
@@ -923,7 +943,7 @@ export const tr = {
     speakersHint: "Konuşmacılar ayrı ayrı seslendirilebilir: yukarıdan bir konuşmacı seç ve ona kendi sesini ver.",
     speakerInMain: (name: string) => `${name} şu an ana sesle okunuyor.`,
     speakerOwn: (name: string) =>
-      `${name} kendi sesiyle okunuyor. Dil ana sesle aynıdır; Supertonic dışındaki modellerde tek ses olduğu için fark tonla verilir.`,
+      `${name} kendi sesiyle okunuyor. Dil ana sesle aynıdır; Supertonic ve Chatterbox dışındaki modellerde tek ses olduğu için fark tonla verilir.`,
     giveOwn: "Kendi sesini ver",
     backToMain: "Ana sese dön",
     model: "Model",

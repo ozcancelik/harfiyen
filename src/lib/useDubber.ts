@@ -5,12 +5,12 @@ import { dubWav, type DubClip } from "../tts/dub";
 import type { StoredDub } from "./projectStore";
 import { RATE } from "../tts/ema";
 import { splitSentences } from "./translation";
-import type { DubLine, DubOverflow, FromTts, ToTts } from "../worker/tts.worker";
+import type { DubLine, DubOverflow, DubSource, FromTts, ToTts } from "../worker/tts.worker";
 import { sameVoice, type DubLang, type Voice, type VoiceModel } from "../tts/voice";
 import { tellWorkerLocale } from "../i18n";
 
-export type { DubLang, DubOverflow, Voice, VoiceModel };
-export { DEFAULT_VOICE, fitVoice, sameVoice, sameVoices, voiceFor } from "../tts/voice";
+export type { DubLang, DubOverflow, DubSource, Voice, VoiceModel };
+export { DEFAULT_VOICE, fitVoice, isOwnVoice, sameVoice, sameVoices, voiceFor } from "../tts/voice";
 /** Read when the transcript has no line yet. */
 const SAMPLE: Record<DubLang, string> = {
   tr: "Merhaba, seslendirme bu sesle yapılacak.",
@@ -329,6 +329,7 @@ export function useDubber() {
   /**
    * `end`: where the dub must be over by (the video's end, or the trim's); 0 for standalone text. `voices`: per
    * speaker, the voice they are read in, for words that carry their speaker; empty reads everyone in `voice`.
+   * `source`: where the speakers' own voices are taken from, for those read in them.
    */
   const dub = useCallback(
     (
@@ -339,6 +340,7 @@ export function useDubber() {
       bySentence: boolean,
       onDone?: (r: DubResult) => void,
       voices: Voice[] = [],
+      source?: DubSource,
     ) => {
       const id = ++jobId.current;
       const lines = dubLines(words, bySentence);
@@ -349,11 +351,18 @@ export function useDubber() {
         jobId: id,
         lines: lines.map(({ start, end, text, speaker }) => {
           const own = speaker === undefined ? undefined : voices[speaker];
-          return { start, end, text, ...(own && !sameVoice(own, voice) && { voice: own }) };
+          return {
+            start,
+            end,
+            text,
+            ...(own && !sameVoice(own, voice) && { voice: own }),
+            ...(speaker !== undefined && { speaker }),
+          };
         }),
         duration,
         end,
         voice,
+        source,
       } satisfies ToTts);
     },
     [ensureWorker],
@@ -361,10 +370,17 @@ export function useDubber() {
 
   /**
    * Reads the first line of `words` with `voice` (the first `speaker` says, when given); a second call while one
-   * runs stops it.
+   * runs stops it. `voiceSource`: where a speaker's own voice is taken from.
    */
   const listen = useCallback(
-    (words: Word[], voice: Voice, bySentence: boolean, sampleText?: string, speaker?: number) => {
+    (
+      words: Word[],
+      voice: Voice,
+      bySentence: boolean,
+      sampleText?: string,
+      speaker?: number,
+      voiceSource?: DubSource,
+    ) => {
       stopSample();
       const id = ++previewId.current;
       // A sample already on its way is dropped when it arrives: its id is out of date.
@@ -377,7 +393,14 @@ export function useDubber() {
       const line = speaker === undefined ? read[0] : read.find((l) => l.speaker === speaker);
       const text = line?.text.trim() || SAMPLE[voice.lang];
       setPreview({ status: "running" });
-      ensureWorker().postMessage({ type: "preview", jobId: -id, text, voice } satisfies ToTts);
+      ensureWorker().postMessage({
+        type: "preview",
+        jobId: -id,
+        text,
+        voice,
+        ...(line?.speaker !== undefined && { speaker: line.speaker }),
+        source: voiceSource,
+      } satisfies ToTts);
     },
     [ensureWorker, stopSample, preview.status],
   );

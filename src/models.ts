@@ -289,6 +289,28 @@ export const VOICE_PACKS = {
     gpuOnly: false,
     needsF16: false,
   },
+  chatterbox: {
+    id: "tts-chatterbox",
+    kind: "tts",
+    name: "Chatterbox",
+    dir: "chatterbox-v2",
+    manifest: "model.json",
+    files: [
+      "speech_encoder_q8.onnx",
+      "speech_encoder_q8.onnx_data",
+      "embed_tokens_v2.onnx",
+      "embed_tokens_v2.onnx_data",
+      "language_model_v2_q4.onnx",
+      "language_model_v2_q4.onnx_data",
+      "conditional_decoder_n6.onnx",
+      "conditional_decoder_n6.onnx_data",
+      "tokenizer.json",
+      "voice-male.pcm",
+      "voice-female.pcm",
+    ],
+    gpuOnly: true,
+    needsF16: true,
+  },
 } satisfies Record<string, ModelPack>;
 
 export const PACKS: ModelPack[] = [
@@ -312,6 +334,7 @@ export const PACKS: ModelPack[] = [
   VOICE_PACKS.mini,
   VOICE_PACKS.ahenk,
   VOICE_PACKS.supertonic,
+  VOICE_PACKS.chatterbox,
 ];
 
 export const packFileUrl = (p: ModelPack, file: string) => `${MODELS_BASE}/${p.dir}/${file}`;

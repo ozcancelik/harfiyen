@@ -1,9 +1,15 @@
 import type { AudioSampleSink } from "mediabunny";
 import { downmix, Resampler } from "../engine/resampler";
 
-/** Mono 16 kHz audio of from..to seconds of a track, a piece at a time. */
-export async function* pcmChunks(sink: AudioSampleSink, rate: number, from: number, to: number): AsyncGenerator<Float32Array> {
-  const resampler = new Resampler(rate, 16000);
+/** Mono audio of from..to seconds of a track at `outRate` (16 kHz unless told), a piece at a time. */
+export async function* pcmChunks(
+  sink: AudioSampleSink,
+  rate: number,
+  from: number,
+  to: number,
+  outRate = 16000,
+): AsyncGenerator<Float32Array> {
+  const resampler = new Resampler(rate, outRate);
   for await (const sample of sink.samples(from, to)) {
     const frames = sample.numberOfFrames;
     const skip = Math.max(0, Math.min(frames, Math.round((from - sample.timestamp) * sample.sampleRate)));
@@ -20,10 +26,16 @@ export async function* pcmChunks(sink: AudioSampleSink, rate: number, from: numb
   yield resampler.process(new Float32Array(0), true);
 }
 
-/** Mono 16 kHz audio of from..to seconds of a track. */
-export async function readPcm(sink: AudioSampleSink, rate: number, from: number, to: number): Promise<Float32Array> {
+/** Mono audio of from..to seconds of a track at `outRate` (16 kHz unless told). */
+export async function readPcm(
+  sink: AudioSampleSink,
+  rate: number,
+  from: number,
+  to: number,
+  outRate = 16000,
+): Promise<Float32Array> {
   const parts: Float32Array[] = [];
-  for await (const p of pcmChunks(sink, rate, from, to)) parts.push(p);
+  for await (const p of pcmChunks(sink, rate, from, to, outRate)) parts.push(p);
   const out = new Float32Array(parts.reduce((n, p) => n + p.length, 0));
   let at = 0;
   for (const p of parts) {

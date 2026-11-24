@@ -146,6 +146,7 @@ import {
   dubBySentence,
   dubKey,
   fitVoice,
+  isOwnVoice,
   MAX_ORIGINAL,
   sameVoice,
   sameVoices,
@@ -155,8 +156,10 @@ import {
   useDubPlayback,
   voiceFor,
   wordsFromText,
+  type DubSource,
   type Voice,
 } from "./lib/useDubber";
+import { voiceReferences } from "./lib/voiceRefs";
 import { DUB_RATE, dubMetrics } from "./tts/dub";
 import { useProjects } from "./lib/useProjects";
 import {
@@ -1074,10 +1077,23 @@ export function App() {
     const all = speakers.names.map((_, i) => voiceFor(voice, speakers.voices?.[i]));
     return all.some((v) => !sameVoice(v, voice)) ? all : NO_VOICES;
   }, [textMode, speakers, voice]);
+  /**
+   * Someone is read in their own voice (OWN_VOICE): only in a dub into another language than the file's, which
+   * the voice section offers alone.
+   */
+  const ownVoice =
+    !textMode && voice.lang !== sourceLang && (isOwnVoice(voice) || speakerVoices.some(isOwnVoice));
+  /** The dub's words carry who says them: for the speakers' voices of their own, or their own voices. */
+  const bySpeaker = speakerVoices.length > 0 || (ownVoice && (speakers?.names.length ?? 0) > 1);
+  /** Where the own voices are taken from: each speaker's longest stretch of speech in the file. */
+  const dubSource = useMemo<DubSource | undefined>(
+    () => (ownVoice && job?.file ? { file: job.file, refs: voiceReferences(words, speakers) } : undefined),
+    [ownVoice, job?.file, words, speakers],
+  );
   /** The words the dub reads, carrying their speaker when the speakers have voices of their own. */
   const dubRead = useMemo(
-    () => (speakerVoices.length ? labelWords(dubWords, speakers) : dubWords),
-    [speakerVoices, dubWords, speakers],
+    () => (bySpeaker ? labelWords(dubWords, speakers) : dubWords),
+    [bySpeaker, dubWords, speakers],
   );
   const dubWordsKey = useMemo(() => dubKey(dubRead), [dubRead]);
   const textEdited =
@@ -1442,13 +1458,14 @@ export function App() {
     }
     dubProject.current = current?.id ?? null;
     dubber.dub(
-      speakerVoices.length ? labelWords(read, speakers) : read,
+      bySpeaker ? labelWords(read, speakers) : read,
       fileDuration,
       dubEnd,
       voice,
       dubBySentence(voice.lang, sourceLang),
       undefined,
       speakerVoices,
+      dubSource,
     );
   };
   const find = useFind(shown, lang);
@@ -2657,12 +2674,14 @@ export function App() {
           onListen={(speaker) =>
             speaker === undefined
               ? dubber.listen(
-                  dubWords,
+                  bySpeaker ? labelWords(dubWords, speakers) : dubWords,
                   voice,
                   dubBySentence(voice.lang, sourceLang),
                   textMode && (!isTts || voice.lang === sourceLang)
                     ? customText
                     : undefined,
+                  undefined,
+                  dubSource,
                 )
               : dubber.listen(
                   labelWords(dubWords, speakers),
@@ -2670,6 +2689,7 @@ export function App() {
                   dubBySentence(voice.lang, sourceLang),
                   undefined,
                   speaker,
+                  dubSource,
                 )
           }
           speakerVoices={

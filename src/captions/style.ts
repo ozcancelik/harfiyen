@@ -84,6 +84,8 @@ export interface CaptionSettings {
   voiceEmphasis: boolean;
   /** The speaker's name above the caption where they start talking (when the speakers were told apart). */
   speakerNames?: boolean;
+  /** "Yüzlerden uzak tut": a caption that would cover a found face moves up or down. Missing: on. */
+  avoidFaces?: boolean;
   /** What a bleeped (censored) word looks like in the captions. Missing: stars. */
   censor?: Censor;
   /** Missing in settings saved before there was a logo. */
@@ -130,6 +132,7 @@ export interface Preset {
     | "auraStyle"
     | "voiceEmphasis"
     | "speakerNames"
+    | "avoidFaces"
     | "censor"
     | "logo"
     | "hidden"

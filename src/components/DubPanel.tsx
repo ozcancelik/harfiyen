@@ -1,4 +1,4 @@
-import { useState, type RefObject } from "react";
+import { useEffect, useState, type RefObject } from "react";
 import type { SpeechLang } from "../engine";
 import { MT_LANGS } from "../engine/languages";
 import { hasTranslation as canTranslateLang } from "../lib/lang";
@@ -14,7 +14,10 @@ import {
   type VoiceModel,
   voiceFor,
 } from "../lib/useDubber";
+import { gpuSupport, unavailable, type GpuSupport } from "../lib/modelLibrary";
 import { speakerColor } from "../lib/speakers";
+import { VOICE_PACKS } from "../models";
+import { CHATTERBOX_VOICES, keepsPitch, OWN_VOICE } from "../tts/voice";
 import { STUDIO } from "./CaptionStudio";
 import { Progress } from "./Indicators";
 import { OPT_NOTE, OPT_TEXT, OPT_TITLE, Select, type Option } from "./Select";
@@ -71,16 +74,30 @@ const MODELS: Record<
     note: T.dub.supertonicNote,
     short: T.dub.supertonicShort,
   },
+  chatterbox: {
+    name: "Chatterbox",
+    size: "865 MB",
+    link: "https://huggingface.co/ResembleAI/chatterbox",
+    note: T.dub.chatterboxNote,
+    short: T.dub.chatterboxShort,
+  },
 };
 
 /** The models that read each language. */
 const LANG_MODELS: Record<DubLang, VoiceModel[]> = {
-  tr: ["ema", "mini", "ahenk", "supertonic"],
-  en: ["supertonic"],
-  de: ["supertonic"],
-  fr: ["supertonic"],
-  es: ["supertonic"],
-  ru: ["supertonic"],
+  tr: ["ema", "mini", "ahenk", "supertonic", "chatterbox"],
+  en: ["supertonic", "chatterbox"],
+  de: ["supertonic", "chatterbox"],
+  fr: ["supertonic", "chatterbox"],
+  es: ["supertonic", "chatterbox"],
+  ru: ["supertonic", "chatterbox"],
+};
+
+/** Chatterbox's voices: the speaker's own from the video, and the ready-made ones. */
+const CHATTERBOX: Record<string, { name: string; note: string }> = {
+  [OWN_VOICE]: { name: T.dub.ownVoice, note: T.dub.ownVoiceNote },
+  male: { name: T.dub.presetMale, note: T.dub.presetNote },
+  female: { name: T.dub.presetFemale, note: T.dub.presetNote },
 };
 
 const LANG_OPTIONS: Option<DubLang>[] = MT_LANGS.map((l) => ({ value: l, label: LANG_NAMES[l] }));
@@ -113,15 +130,22 @@ type Whose = "main" | `${number}`;
 /** A short name for a voice, to tell speakers' voices apart in the list. */
 function voiceName(v: Voice) {
   if (v.model === "supertonic") return STYLES[v.style]?.name ?? v.style;
+  if (v.model === "chatterbox") return CHATTERBOX[v.style]?.name ?? CHATTERBOX.male.name;
   const pitch = v.pitch ? ` ${v.pitch > 0 ? "+" : "−"}${Math.abs(v.pitch)}` : "";
   return `${MODELS[v.model].name}${pitch}`;
 }
 
 /**
  * A voice for a speaker given one of their own, unlike the others': with Supertonic the first of its voices no one
- * has yet, the other sex's first; with a model of one voice, the same voice higher or deeper.
+ * has yet, the other sex's first; with Chatterbox their own (where it may be used), else a ready-made one no one
+ * has; with a model of one voice, the same voice higher or deeper.
  */
-function suggestVoice(main: Voice, taken: Voice[]): Voice {
+function suggestVoice(main: Voice, taken: Voice[], ownAllowed: boolean): Voice {
+  if (main.model === "chatterbox") {
+    const order = ownAllowed ? [OWN_VOICE, ...CHATTERBOX_VOICES] : [...CHATTERBOX_VOICES];
+    const style = order.find((st) => !taken.some((v) => v.model === "chatterbox" && v.style === st));
+    return { ...main, style: style ?? main.style };
+  }
   if (main.model === "supertonic") {
     const other = main.style.startsWith("M") ? "F" : "M";
     const order = Object.keys(STYLES).sort((a, b) => Number(b[0] === other) - Number(a[0] === other));
@@ -241,6 +265,16 @@ export function DubPanel({
   const setVoice = (v: Partial<Voice>) =>
     who !== null && own ? speakerVoices!.onChange(who, { ...editing, ...v }) : onVoice({ ...voice, ...v });
   const model = MODELS[voice.model];
+  // Chatterbox needs a graphics card with 16-bit floats: why it cannot run here, once that is known.
+  const [gpu, setGpu] = useState<GpuSupport | null>(null);
+  useEffect(() => {
+    let live = true;
+    void gpuSupport().then((g) => live && setGpu(g));
+    return () => {
+      live = false;
+    };
+  }, []);
+  const chatterboxIssue = gpu ? unavailable(VOICE_PACKS.chatterbox, gpu) : null;
   // A dub in the other language reads the translation into it.
   const fromTranslation = (!textMode || canTranslateDub) && voice.lang !== sourceLang;
   const hasTranslation = translation && translationLang === voice.lang;
@@ -258,12 +292,36 @@ export function DubPanel({
         ...speakerVoices.names.map((name, i) => ({ value: `${i}` as Whose, label: name })),
       ]
     : [];
+  // A speaker's own voice is only taken for a dub into another language than the file's.
+  const ownAllowed = !textMode && voice.lang !== sourceLang;
   const giveOwn = () => {
     if (!speakerVoices || who === null) return;
     const taken = [voice, ...speakerVoices.voices.map((v) => voiceFor(voice, v))];
-    speakerVoices.onChange(who, suggestVoice(voice, taken));
+    speakerVoices.onChange(who, suggestVoice(voice, taken, ownAllowed));
   };
-  const modelOptions = LANG_MODELS[voice.lang].map((id) => ({ value: id, label: MODELS[id].name }));
+  // Chatterbox is offered where it can run (or when it is already chosen, to say why it cannot).
+  const modelOptions = LANG_MODELS[voice.lang]
+    .filter((id) => id !== "chatterbox" || (gpu && !chatterboxIssue) || editing.model === "chatterbox")
+    .map((id) => ({ value: id, label: MODELS[id].name }));
+  const chatterboxOptions = Object.entries(CHATTERBOX)
+    .filter(([id]) => id !== OWN_VOICE || ownAllowed)
+    .map(([value, v]) => ({ value, label: v.name }));
+  /** The Chatterbox voice that reads: the own voice gives way to the ready-made male one where it may not be used. */
+  const chatterboxStyle =
+    editing.style === OWN_VOICE
+      ? ownAllowed
+        ? OWN_VOICE
+        : CHATTERBOX_VOICES[0]
+      : editing.style in CHATTERBOX
+        ? editing.style
+        : CHATTERBOX_VOICES[0];
+  /** A model chosen for the voice, with a voice of its own that suits it. */
+  const chooseModel = (id: VoiceModel) => {
+    let style = editing.style;
+    if (id === "chatterbox" && !(style in CHATTERBOX)) style = ownAllowed ? OWN_VOICE : CHATTERBOX_VOICES[0];
+    if (id === "supertonic" && !(style in STYLES)) style = DEFAULT_VOICE.style;
+    setVoice({ model: id, style });
+  };
   return (
     <div className={STUDIO}>
       <Section title={T.dub.title}>
@@ -454,7 +512,7 @@ export function DubPanel({
             label={T.dub.modelLabel}
             value={editing.model}
             options={modelOptions}
-            onChange={(id) => setVoice({ model: id })}
+            onChange={chooseModel}
             disabled={working}
             render={(o, inList) => (
               <span className="flex min-w-0 items-baseline justify-between gap-3">
@@ -491,8 +549,33 @@ export function DubPanel({
             />
           </RowGroup>
         )}
-        {/* Supertonic has ten voices instead, and its pitch shift would speed it up past where it stays clear. */}
-        {editing.model !== "supertonic" && (
+        {editing.model === "chatterbox" && (
+          <>
+            {chatterboxIssue && <Hint>{T.dub.chatterboxGpu(chatterboxIssue)}</Hint>}
+            <RowGroup>
+              <RowLabel>{T.dub.voice}</RowLabel>
+              <Select<string>
+                label={T.dub.chatterboxVoice}
+                value={chatterboxStyle}
+                options={chatterboxOptions}
+                onChange={(style) => setVoice({ style })}
+                disabled={working}
+                render={(o, inList) => (
+                  <span className={OPT_TEXT}>
+                    <span className={OPT_TITLE}>{o.label}</span>
+                    {inList && <span className={OPT_NOTE}>{CHATTERBOX[o.value].note}</span>}
+                  </span>
+                )}
+              />
+            </RowGroup>
+            <Hint>{editing.style === OWN_VOICE && !ownAllowed ? T.dub.ownSameLang : T.dub.ownVoiceHint}</Hint>
+          </>
+        )}
+        {/*
+          Supertonic has ten voices instead, and its pitch shift would speed it up past where it stays clear;
+          Chatterbox reads in the speaker's own voice, or a ready-made one.
+        */}
+        {!keepsPitch(editing.model) && (
           <>
             <RowGroup role="group" aria-label={T.dub.presets}>
               <RowLabel>{T.dub.tone}</RowLabel>

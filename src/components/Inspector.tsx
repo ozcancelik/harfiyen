@@ -318,6 +318,7 @@ export function Inspector({
             onScene={() => setTab("scene")}
             speakerCount={speakers.speakers?.names.length}
             bleepCount={bleepCount}
+            hasFaces={!!faces.faces?.tracks.length}
           >
             <TemplateSection {...templates} />
           </CaptionStudio>

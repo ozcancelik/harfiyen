@@ -35,7 +35,8 @@ Duyu-small to public/models/duyu-small/:
 
 Whisper large-v3 turbo to public/models/whisper-large-v3-turbo/, and the three text-to-speech models for
 dubbing: EMA Lightning to public/models/ema-lightning/, Antalia Mini to public/models/antalia-mini/, Ahenk Cep
-to public/models/ahenk-cep/ and Supertonic 3 (English and Turkish) to public/models/supertonic-3/,
+to public/models/ahenk-cep/, Supertonic 3 (English and Turkish) to public/models/supertonic-3/ and
+Chatterbox Multilingual (a speaker's own voice in another language, WebGPU) to public/models/chatterbox-v2/,
 the translation models, Turkish -> English to public/models/opus-mt-tc-big-tr-en/ and English -> Turkish
 to public/models/opus-mt-tc-big-en-tr/, and the speaker model that tells voices apart to
 public/models/3dspeaker-campplus/, and the face detector to public/models/yunet-face/.
@@ -841,6 +842,85 @@ def prepare_supertonic(cache: Path) -> None:
     print(f"supertonic 3: {sum(meta['files'].values()) / 1e6:.0f} MB")
 
 
+CHATTERBOX_OUT = ROOT / "public" / "models" / "chatterbox-v2"
+# Chatterbox Multilingual (Resemble AI, MIT), pinned. The v2 export bakes classifier-free guidance and the
+# alignment heads into the language model (without guidance the accent of every language but English is strong);
+# its speech encoder and tokenizer are the onnx-community export's.
+CHATTERBOX_V2 = "https://huggingface.co/hugbos/chatterbox-multilingual-ONNX-v2/resolve/4a467c3403edbd8900a994ee19a03bdd3f813b61"
+CHATTERBOX_V1 = "https://huggingface.co/onnx-community/chatterbox-multilingual-ONNX/resolve/452d3f434aa592098f1eedac9099f33642ab2da5"
+# Ready-made voices: their reference speech, made with Supertonic 3 (M4) and EMA Lightning, 24 kHz 16-bit mono.
+CHATTERBOX_VOICES = ["male", "female"]
+
+
+def save_external(m: "onnx.ModelProto", out: Path) -> None:
+    """`out` and its weights beside it, in `out`.onnx_data."""
+    for f in (out, out.with_suffix(".onnx_data")):
+        f.unlink(missing_ok=True)
+    onnx.save_model(m, str(out), save_as_external_data=True, all_tensors_to_one_file=True,
+                    location=out.name + "_data", size_threshold=1024)
+
+
+def prepare_chatterbox(cache: Path) -> None:
+    """Chatterbox Multilingual for dubbing in a speaker's own voice (WebGPU only).
+
+    The language model's weights are quantized to 4 bits (MatMulNBits, as onnxruntime-web runs LLMs) and the speech
+    encoder's to 8: in float16 its speech tokens change, and with them the likeness. The embeddings and the decoder
+    (already float16) are as published.
+    """
+    from onnxruntime.quantization.matmul_nbits_quantizer import DefaultWeightOnlyQuantConfig, MatMulNBitsQuantizer
+    import wave
+
+    sources = {
+        "language_model_v2.onnx": CHATTERBOX_V2, "language_model_v2.onnx_data": CHATTERBOX_V2,
+        "embed_tokens_v2.onnx": CHATTERBOX_V2, "embed_tokens_v2.onnx_data": CHATTERBOX_V2,
+        "conditional_decoder_n6.onnx": CHATTERBOX_V2, "conditional_decoder_n6.onnx_data": CHATTERBOX_V2,
+        "onnx/speech_encoder.onnx": CHATTERBOX_V1, "onnx/speech_encoder.onnx_data": CHATTERBOX_V1,
+        "tokenizer.json": CHATTERBOX_V1,
+    }
+    for f, base in sources.items():
+        p = cache / f
+        if not p.exists():
+            p.parent.mkdir(parents=True, exist_ok=True)
+            print("download", f"{base}/{f}")
+            urllib.request.urlretrieve(f"{base}/{f}", str(p) + ".part")
+            os.replace(str(p) + ".part", p)
+    CHATTERBOX_OUT.mkdir(parents=True, exist_ok=True)
+
+    lm = MatMulNBitsQuantizer(onnx.load(str(cache / "language_model_v2.onnx")), block_size=32, is_symmetric=True,
+                              accuracy_level=4)
+    lm.process()
+    save_external(lm.model.model, CHATTERBOX_OUT / "language_model_v2_q4.onnx")
+    enc = MatMulNBitsQuantizer(onnx.load(str(cache / "onnx" / "speech_encoder.onnx")),
+                               algo_config=DefaultWeightOnlyQuantConfig(block_size=32, is_symmetric=True,
+                                                                         accuracy_level=None, bits=8))
+    enc.process()
+    save_external(enc.model.model, CHATTERBOX_OUT / "speech_encoder_q8.onnx")
+    for name in ["embed_tokens_v2", "conditional_decoder_n6"]:
+        for ext in [".onnx", ".onnx_data"]:
+            shutil.copy(cache / f"{name}{ext}", CHATTERBOX_OUT / f"{name}{ext}")
+    shutil.copy(cache / "tokenizer.json", CHATTERBOX_OUT / "tokenizer.json")
+    voices = []
+    for v in CHATTERBOX_VOICES:
+        with wave.open(str(ROOT / "scripts" / "chatterbox-voices" / f"{v}.wav")) as w:
+            assert w.getframerate() == 24000 and w.getnchannels() == 1 and w.getsampwidth() == 2, v
+            (CHATTERBOX_OUT / f"voice-{v}.pcm").write_bytes(w.readframes(w.getnframes()))
+        voices.append({"id": v, "file": f"voice-{v}.pcm"})
+    files = [
+        *(f"{g}{ext}" for g in ["speech_encoder_q8", "embed_tokens_v2", "language_model_v2_q4", "conditional_decoder_n6"]
+          for ext in [".onnx", ".onnx_data"]),
+        "tokenizer.json",
+        *(v["file"] for v in voices),
+    ]
+    meta = {
+        "name": "chatterbox-v2",
+        "sampleRate": 24000,
+        "voices": voices,
+        "files": {f: (CHATTERBOX_OUT / f).stat().st_size for f in files},
+    }
+    (CHATTERBOX_OUT / "model.json").write_text(json.dumps(meta, indent=2))
+    print(f"chatterbox: {sum(meta['files'].values()) / 1e6:.0f} MB")
+
+
 DUYU_REPO = "KaanAydinli/Duyu-small"
 DUYU_OUT = ROOT / "public" / "models" / "duyu-small"
 DUYU_GRAPHS = ["encoder_pre.onnx", "encoder_pass.onnx", "encoder_post.onnx", "decoder.onnx"]
@@ -971,6 +1051,7 @@ def main() -> None:
     ap.add_argument("--duyu-only", action="store_true", help="only (re)build Duyu-small")
     ap.add_argument("--mihu-only", action="store_true", help="only (re)build turkish-stt-66m-v2")
     ap.add_argument("--supertonic-only", action="store_true", help="only (re)build Supertonic 3")
+    ap.add_argument("--chatterbox-only", action="store_true", help="only (re)build Chatterbox (about 2.5 GB to download)")
     ap.add_argument("--formatter-only", action="store_true", help="only (re)build seda-v0.2's formatter")
     ap.add_argument("--speakers-only", action="store_true", help="only download the speaker model")
     ap.add_argument("--faces-only", action="store_true", help="only download the face model")
@@ -978,6 +1059,7 @@ def main() -> None:
     duyu_cache = args.src.parent / "duyu-small"
     mihu_cache = args.src.parent / "turkish-stt-66m-v2"
     supertonic_cache = args.src.parent / "supertonic-3"
+    chatterbox_cache = args.src.parent / "chatterbox"
     if args.whisper_only:
         prepare_whisper()
         return
@@ -986,6 +1068,7 @@ def main() -> None:
         prepare_mini()
         prepare_ahenk()
         prepare_supertonic(supertonic_cache)
+        prepare_chatterbox(chatterbox_cache)
         return
     if args.mt_only:
         prepare_mts(args.src.parent)
@@ -1001,6 +1084,9 @@ def main() -> None:
         return
     if args.supertonic_only:
         prepare_supertonic(supertonic_cache)
+        return
+    if args.chatterbox_only:
+        prepare_chatterbox(chatterbox_cache)
         return
     if args.speakers_only:
         prepare_speakers()
@@ -1034,6 +1120,7 @@ def main() -> None:
     prepare_mini()
     prepare_ahenk()
     prepare_supertonic(supertonic_cache)
+    prepare_chatterbox(chatterbox_cache)
     prepare_mts(args.src.parent)
     prepare_speakers()
     prepare_faces()

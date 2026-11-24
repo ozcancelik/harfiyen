@@ -1,7 +1,9 @@
 // Keeping captions off faces ("Yüzlerden uzak tut"). The faces are first put on the frame (the crop or the fitted
 // picture moves and scales them); then each caption line, before it shows, looks at where the faces are for as long
 // as it stays up, and moves up or down as little as it takes to cover none of them, or as little of them as it can.
-// One place per line, so a caption never jumps while it is read.
+// One place per line, so a caption never jumps while it is read. A slight touch (a chin, hair) does not move it, and
+// a line that has to move goes where the one before it went if that is clear too, so the captions do not hop about.
+// The user can turn it off (CaptionSettings.avoidFaces).
 
 import type { Placement } from "../lib/crop";
 import { boxAt, type Box, type Faces } from ".";
@@ -10,6 +12,8 @@ import { boxAt, type Box, type Faces } from ".";
 const GROW = 0.12;
 /** Covering a face costs this much more than moving the caption the whole height of the frame. */
 const COVER_COST = 10;
+/** Covering up to this share of the caption is let be: not worth moving it for. */
+const SLIGHT = 0.1;
 
 /** Where a box of the picture lands on the frame, as fractions of the frame; null: the picture fills the frame. */
 export function boxOnFrame(b: Box, p: Placement | null): Box {
@@ -70,10 +74,21 @@ export function zonesDuring(faces: Faces, start: number, end: number): Box[] {
 
 /**
  * The top of a caption `h` high spanning `x0`..`x1` (frame pixels of a `W`×`H` frame): `y0`, where the style puts
- * it, unless that covers a zone; then the place between `yMin` and `yMax` that covers the least of the zones,
- * the nearest to `y0` of those.
+ * it, unless that covers a zone more than slightly; then `prev` (where the caption before it went) if that does
+ * not; else the place between `yMin` and `yMax` that covers the least of the zones, the nearest to `y0` of those.
  */
-export function placeAway(zones: Box[], W: number, H: number, x0: number, x1: number, h: number, y0: number, yMin: number, yMax: number): number {
+export function placeAway(
+  zones: Box[],
+  W: number,
+  H: number,
+  x0: number,
+  x1: number,
+  h: number,
+  y0: number,
+  yMin: number,
+  yMax: number,
+  prev?: number,
+): number {
   if (!zones.length || yMax < yMin || h <= 0 || x1 <= x0) return y0;
   const area = (x1 - x0) * h;
   const covered = (y: number) => {
@@ -85,8 +100,9 @@ export function placeAway(zones: Box[], W: number, H: number, x0: number, x1: nu
     }
     return sum / area;
   };
+  if (covered(y0) <= SLIGHT) return y0;
+  if (prev !== undefined && prev >= yMin && prev <= yMax && covered(prev) <= SLIGHT) return prev;
   const cost = (y: number) => covered(y) * COVER_COST + Math.abs(y - y0) / H;
-  if (covered(y0) === 0) return y0;
   let best = y0;
   let bestCost = cost(y0);
   const step = Math.max(1, H * 0.005);

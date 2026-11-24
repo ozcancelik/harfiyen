@@ -472,6 +472,10 @@ export const en: Messages = {
     capsOnly: 'This typeface has no lowercase letters. So that "i" and "ı" are not confused, captions are always written in capitals.',
     layout: "Layout",
     position: "Position",
+    avoidFaces: "Keep off faces",
+    avoidFacesHint:
+      "A line that would cover a face moves up or down; just touching one does not move it. Lines that move stay where the one before went when they can.",
+    avoidFacesOff: "Captions always stay at the chosen position, even over faces.",
     color: "Colour",
     textColor: "Text",
     accent: "Accent",
@@ -718,6 +722,8 @@ export const en: Messages = {
     default: "A dubbing voice.",
     "tts-ahenk": "A dubbing voice; the best at reading numbers, dates and abbreviations.",
     "tts-supertonic": "A dubbing voice; reads Turkish, English, German, French, Spanish and Russian.",
+    "tts-chatterbox":
+      "A dubbing voice; reads all six languages, and in a dub into another language reads the speakers in their own voices from the video. Needs a graphics card.",
   },
   packs: {
     punct: { name: "Punctuation", note: "Adds full stops, commas, capitals and apostrophes to Seda's transcript." },
@@ -847,6 +853,20 @@ export const en: Messages = {
     ahenkShort: "The best at numbers, dates and abbreviations; a little slow.",
     supertonicNote: "Supertone's text-to-speech model that reads 31 languages (OpenRAIL-M); choose from ten voices.",
     supertonicShort: "English and Turkish, ten voices; a large download.",
+    chatterboxNote:
+      "Chatterbox, Resemble AI's text-to-speech model that reads 23 languages (MIT). In a dub into another language it can read each speaker in their own voice from the video. Runs on the graphics card; it takes about twice as long as the speech itself to make the lines.",
+    chatterboxShort: "The most natural voice; speakers keep their own voice in another language. Needs a graphics card, slow.",
+    chatterboxVoice: "Chatterbox voice",
+    chatterboxGpu: (why) => `Chatterbox cannot run on this device: ${why}`,
+    ownVoice: "Their voice from the video",
+    ownVoiceNote: "Each speaker is read in their voice from the video",
+    presetMale: "Ready-made male voice",
+    presetFemale: "Ready-made female voice",
+    presetNote: "A fixed voice, not taken from the video",
+    ownVoiceHint:
+      "Each speaker's voice is taken from where they speak longest in the video without anyone else (10 s at most). It is only used for a dub into another language and never leaves the video's sound.",
+    ownSameLang:
+      "The voice from the video is only used for a dub into another language; in the same language the ready-made male voice reads. Change the dub language or choose a ready-made voice.",
     male: "Male",
     female: "Female",
     voices: {
@@ -909,7 +929,7 @@ export const en: Messages = {
     speakersHint: "Speakers can be dubbed in different voices: pick a speaker above and give them a voice of their own.",
     speakerInMain: (name: string) => `${name} is read in the main voice for now.`,
     speakerOwn: (name: string) =>
-      `${name} is read in a voice of their own. The language is the main voice's; models other than Supertonic have one voice, so they differ by pitch.`,
+      `${name} is read in a voice of their own. The language is the main voice's; models other than Supertonic and Chatterbox have one voice, so they differ by pitch.`,
     giveOwn: "Give a voice of their own",
     backToMain: "Use the main voice",
     model: "Model",

@@ -3,8 +3,8 @@
 
 import { isMtLang, type MtLang } from "../engine/languages";
 
-/** The text-to-speech models; Supertonic is the only one that reads a language other than Turkish. */
-export type VoiceModel = "ema" | "mini" | "ahenk" | "supertonic";
+/** The text-to-speech models; Supertonic and Chatterbox read every dub language, the others only Turkish. */
+export type VoiceModel = "ema" | "mini" | "ahenk" | "supertonic" | "chatterbox";
 
 /** The language the dub is read in: the transcript's, or its translation. */
 export type DubLang = MtLang;
@@ -12,7 +12,10 @@ export type DubLang = MtLang;
 export interface Voice {
   lang: DubLang;
   model: VoiceModel;
-  /** One of Supertonic's voices (M1–M5, F1–F5); the other models have one voice each. */
+  /**
+   * One of Supertonic's voices (M1–M5, F1–F5); with Chatterbox, one of its ready-made voices (CHATTERBOX_VOICES)
+   * or OWN_VOICE; the other models have one voice each.
+   */
   style: string;
   /** Semitones; below 0 is deeper. */
   pitch: number;
@@ -20,14 +23,35 @@ export interface Voice {
   seed: number;
 }
 
-export const VOICE_MODELS: readonly VoiceModel[] = ["ema", "mini", "ahenk", "supertonic"];
+export const VOICE_MODELS: readonly VoiceModel[] = ["ema", "mini", "ahenk", "supertonic", "chatterbox"];
+
+/** The models that read any dub language, not only Turkish. */
+export const MULTILINGUAL: readonly VoiceModel[] = ["supertonic", "chatterbox"];
+
+/** Chatterbox's ready-made voices, as its pack names them. */
+export const CHATTERBOX_VOICES = ["male", "female"] as const;
+
+/**
+ * Chatterbox reads each speaker in their own voice, taken from what they say in the file. Only when the dub is
+ * in another language than the file's: a dub in the file's own language would put new words in their mouths.
+ */
+export const OWN_VOICE = "own";
+
+/** Read in the speaker's own voice (see OWN_VOICE). */
+export const isOwnVoice = (v: Voice) => v.model === "chatterbox" && v.style === OWN_VOICE;
+
+/** Models whose pitch is left alone: Supertonic has voices instead, Chatterbox the speaker's own. */
+export const keepsPitch = (m: VoiceModel) => m === "supertonic" || m === "chatterbox";
 
 export const DEFAULT_VOICE: Voice = { lang: "tr", model: "ema", style: "M3", pitch: 0, seed: 0 };
 
-/** Only Supertonic reads a language other than Turkish; a saved voice from before languages reads Turkish. */
+/**
+ * A language other than Turkish is read by Supertonic, unless Chatterbox reads it; a saved voice from before
+ * languages reads Turkish.
+ */
 export function fitVoice(v: Voice): Voice {
   const lang = isMtLang(v.lang) ? v.lang : "tr";
-  return { ...v, lang, model: lang === "tr" ? v.model : "supertonic" };
+  return { ...v, lang, model: lang === "tr" || MULTILINGUAL.includes(v.model) ? v.model : "supertonic" };
 }
 
 export const sameVoice = (a: Voice, b: Voice) =>
@@ -38,8 +62,8 @@ export const sameVoices = (a: readonly Voice[], b: readonly Voice[]) =>
   a.length === b.length && a.every((v, i) => sameVoice(v, b[i]));
 
 /**
- * The voice a speaker is read with: their own, in the dub's language (a model that does not read it gives way to
- * Supertonic), else the dub's.
+ * The voice a speaker is read with: the one they were given, in the dub's language (a model that does not read
+ * it gives way to Supertonic), else the dub's.
  */
 export const voiceFor = (main: Voice, own: Voice | null | undefined): Voice =>
   own ? fitVoice({ ...own, lang: main.lang }) : main;

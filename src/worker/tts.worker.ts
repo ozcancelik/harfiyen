@@ -1,27 +1,33 @@
 /// <reference lib="webworker" />
-// Dubbing: reads every line aloud with EMA Lightning, Antalia Mini, Ahenk Cep or Supertonic 3 and places it at the line's start time. A line that
+// Dubbing: reads every line aloud with EMA Lightning, Antalia Mini, Ahenk Cep, Supertonic 3 or Chatterbox and places it at the line's start time. A line that
 // does not fit before the next one is spoken faster, up to MAX_SPEED; past that it runs over and the next line
 // starts late. The voice's pitch is moved by synthesising at a matching speed and resampling, so it does not change
 // how long a line takes. Supertonic speaks at 44.1 kHz; its lines are brought to 48 kHz in the same resampling.
 // Supertonic swallows the end of a line when pushed much past its own pace, so it is sped up less, may start a
-// little before its line instead, and keeps its pitch.
+// little before its line instead, and keeps its pitch. Chatterbox cannot be asked for a pace at all: its line is
+// made once at its own and then time-stretched (stretch.ts), and it keeps its pitch, the speaker's own or a
+// ready-made voice's. Its own-voice readings take each speaker's voice from a stretch of their speech in the file.
 //
 // Nothing is heard past `end` (the video's end, or the trim's): when the last line runs over it, it and the lines
 // before it move earlier into the pauses between them; with no pause left, the lines of the last seconds are read
 // faster, as far as the model allows, from the last back. What still runs over is reported, so a line can be
 // shortened.
 
-import type { DubLang, Voice, VoiceModel } from "../tts/voice";
+import { CHATTERBOX_VOICES, isOwnVoice, keepsPitch, type DubLang, type Voice, type VoiceModel } from "../tts/voice";
+import { ALL_FORMATS, AudioSampleSink, BlobSource, Input } from "mediabunny";
 import * as ort from "onnxruntime-web/webgpu";
 import ortWasmUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url";
 import ortMjsUrl from "onnxruntime-web/ort-wasm-simd-threaded.asyncify.mjs?url";
 import { packFileUrl, VOICE_PACKS } from "../models";
 import { Ahenk, type AhenkManifest } from "../tts/ahenk";
+import { Chatterbox, MAX_REFERENCE, type ChatterboxManifest, type ChatterboxVoice } from "../tts/chatterbox";
 import type { DubClip } from "../tts/dub";
 import { Ema, loadNormalizer, RATE, type EmaMeta } from "../tts/ema";
 import { Mini, type MiniManifest } from "../tts/mini";
+import { stretch } from "../tts/stretch";
 import { Supertonic, type SupertonicManifest } from "../tts/supertonic";
 import { fetchAll, fetchManifest } from "./modelStore";
+import { readPcm } from "./pcm";
 import { W } from "../i18n/worker";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -32,6 +38,18 @@ export interface DubLine {
   text: string;
   /** Read in this voice instead of the dub's: another speaker's. */
   voice?: Voice;
+  /** Who says it, when the speakers were told apart: whose own voice reads it (OWN_VOICE). */
+  speaker?: number;
+}
+
+/** Where a speaker's own voice is taken from (OWN_VOICE): their speech in the file. */
+export interface DubSource {
+  file: File;
+  /**
+   * Per speaker (-1: lines nobody was told to say), stretches of the file where only they speak, the longest
+   * first; the cleanest of them is used.
+   */
+  refs: { speaker: number; start: number; end: number }[];
 }
 
 export type { DubLang, Voice, VoiceModel };
@@ -44,8 +62,8 @@ export interface DubOverflow {
 
 export type ToTts =
   /** `end`: where the dub must be over by, at the latest. */
-  | { type: "dub"; jobId: number; lines: DubLine[]; duration: number; end: number; voice: Voice }
-  | { type: "preview"; jobId: number; text: string; voice: Voice }
+  | { type: "dub"; jobId: number; lines: DubLine[]; duration: number; end: number; voice: Voice; source?: DubSource }
+  | { type: "preview"; jobId: number; text: string; voice: Voice; speaker?: number; source?: DubSource }
   | { type: "cancel"; jobId: number };
 
 export type FromTts =
@@ -63,6 +81,9 @@ const MAX_SPEED = 1.35;
 const MAX_SPEED_SUPERTONIC = 1.15;
 /** How much earlier than its line a Supertonic line may start, into the silence before it. */
 const LEAD_SUPERTONIC = 0.4;
+/** Chatterbox is stretched, not asked to hurry: past about 1.3 the stretching starts to be heard. */
+const MAX_SPEED_CHATTERBOX = 1.3;
+const LEAD_CHATTERBOX = 0.3;
 /** How far back from the end lines may be read faster to fit the last one in. */
 const TAIL = 20;
 /** Silence kept between two lines when the first one runs late. */
@@ -76,7 +97,8 @@ const cancelled = new Set<number>();
 interface Speaker {
   /** Samples per second of what speak() returns. */
   rate: number;
-  speak(text: string, speed: number, voice: Voice): Promise<Float32Array>;
+  /** `who`: the speaker saying it, for a voice taken from them. */
+  speak(text: string, speed: number, voice: Voice, who?: number): Promise<Float32Array>;
 }
 
 /** One of the Turkish-only models, which speak at RATE. */
@@ -88,6 +110,114 @@ const turkish = (m: { speak(text: string, speed?: number, seed?: number): Promis
 const speakers = new Map<VoiceModel, Promise<Speaker>>();
 /** WebGPU adapter, or null for the CPU; set with the runtime, once, before the first session. */
 let adapter: GPUAdapter | null | undefined;
+
+// ---- Chatterbox: its voices and its readings ----
+
+/** Where the speakers' own voices come from in the job at hand; null outside a translated dub of a file. */
+let source: DubSource | null = null;
+/** The voices made so far, by what they were made from (a ready-made voice, or a stretch of a file). */
+const chatterVoices = new Map<string, Promise<ChatterboxVoice>>();
+/**
+ * Lines read so far at their own pace, so one that needs to go faster is stretched rather than read again (which
+ * would take as long and come out differently). The latest few: a line is re-read right after, or at the end.
+ */
+const readings = new Map<string, Float32Array>();
+const READINGS_KEPT = 48;
+
+/** The stretches of the file `who`'s own voice may be taken from: theirs, else those for anyone. */
+function referencesOf(who: number | undefined) {
+  const refs = source?.refs ?? [];
+  const own = refs.filter((r) => r.speaker === who);
+  if (own.length) return own;
+  const any = refs.filter((r) => r.speaker === -1);
+  return any.length ? any : refs.slice(0, 1);
+}
+
+/**
+ * How good a reference `x` makes: how far its speech stands above the noise between the words (dB), and its
+ * length, up to the few seconds that make a likeness. Music or a noisy room under the speech is copied into the
+ * voice; a stretch of a second or two catches too little of it.
+ */
+function referenceScore(x: Float32Array, rate: number): number {
+  const size = Math.round(0.02 * rate);
+  const levels: number[] = [];
+  for (let i = 0; i + size <= x.length; i += size) {
+    let e = 0;
+    for (let j = i; j < i + size; j++) e += x[j] * x[j];
+    levels.push(Math.sqrt(e / size));
+  }
+  if (levels.length < 10) return -Infinity;
+  levels.sort((a, b) => a - b);
+  const noise = levels[Math.floor(levels.length * 0.1)] + 1e-5;
+  const speech = levels[Math.floor(levels.length * 0.9)];
+  return 20 * Math.log10(speech / noise) + 3 * Math.min(x.length / rate, 6);
+}
+
+/** `start`..`end` of `file`, mono at `rate`; null when the browser cannot decode it here. */
+async function readReference(file: File, start: number, end: number, rate: number): Promise<Float32Array | null> {
+  const input = new Input({ source: new BlobSource(file), formats: ALL_FORMATS });
+  try {
+    const track = await input.getPrimaryAudioTrack();
+    if (!track || !(await track.canDecode())) return null;
+    return await readPcm(new AudioSampleSink(track), track.sampleRate, start, Math.min(end, start + MAX_REFERENCE), rate);
+  } catch (e) {
+    console.warn("Could not read the speaker's voice from the file", e);
+    return null;
+  } finally {
+    input.dispose();
+  }
+}
+
+/**
+ * The voice to read `who`'s line in: their own from the file (OWN_VOICE), else a ready-made one; and a key that
+ * names what it was made from.
+ */
+function chatterVoice(cb: Chatterbox, voice: Voice, who: number | undefined): { key: string; voice: Promise<ChatterboxVoice> } {
+  const refs = isOwnVoice(voice) && source ? referencesOf(who) : [];
+  const preset = (CHATTERBOX_VOICES as readonly string[]).includes(voice.style) ? voice.style : CHATTERBOX_VOICES[0];
+  const file = source?.file;
+  const key =
+    refs.length && file
+      ? `own:${file.name}:${file.size}:${file.lastModified}:${refs.map((r) => `${r.start}-${r.end}`).join(",")}`
+      : `preset:${preset}`;
+  let v = chatterVoices.get(key);
+  if (!v) {
+    v = (async () => {
+      let own: Float32Array | null = null;
+      let best = -Infinity;
+      for (const r of file ? refs : []) {
+        const x = await readReference(file!, r.start, r.end, cb.rate);
+        const score = x ? referenceScore(x, cb.rate) : -Infinity;
+        if (x && score > best) {
+          best = score;
+          own = x;
+        }
+      }
+      // A file the worker cannot decode reads in a ready-made voice rather than not at all.
+      return cb.encode(own?.length ? own : cb.preset(preset));
+    })();
+    chatterVoices.set(key, v);
+    v.catch(() => chatterVoices.delete(key));
+  }
+  return { key, voice: v };
+}
+
+function chatterbox(cb: Chatterbox): Speaker {
+  return {
+    rate: cb.rate,
+    async speak(text, speed, voice, who) {
+      const v = chatterVoice(cb, voice, who);
+      const key = `${v.key}|${voice.lang}|${voice.seed}|${text}`;
+      let natural = readings.get(key);
+      if (!natural) {
+        natural = await cb.speak(text, voice.lang, await v.voice, voice.seed);
+        readings.set(key, natural);
+        if (readings.size > READINGS_KEPT) readings.delete(readings.keys().next().value!);
+      }
+      return stretch(natural, speed, cb.rate);
+    },
+  };
+}
 
 async function load(jobId: number, model: VoiceModel): Promise<Speaker> {
   const pack = VOICE_PACKS[model];
@@ -108,6 +238,15 @@ async function load(jobId: number, model: VoiceModel): Promise<Speaker> {
     ort.env.wasm.numThreads =
       adapter || !self.crossOriginIsolated ? 1 : Math.max(1, Math.min(4, Math.ceil((navigator.hardwareConcurrency || 2) / 2)));
     ort.env.logLevel = "error";
+  }
+
+  if (model === "chatterbox") {
+    // Its language model keeps its cache on the GPU between steps, in 16-bit floats; on the CPU it would take
+    // many times as long as the dub itself.
+    if (!adapter) throw new Error(W.needsGpu(pack.name ?? model, null));
+    if (!adapter.features.has("shader-f16")) throw new Error(W.noF16(pack.name ?? model));
+    const byName = new Map(names.map((n, i) => [n, files[i]] as const));
+    return chatterbox(await Chatterbox.load(ort, meta as ChatterboxManifest, byName));
   }
 
   const create = async (providers: string[]): Promise<Speaker> => {
@@ -200,10 +339,20 @@ function trimSilence(x: Float32Array): Float32Array {
   return y;
 }
 
-/** At RATE; `speed` above 1 speaks faster. The pitch shift leaves the length as it would be without it. */
-async function speak(speaker: Speaker, text: string, voice: Voice, speed = 1) {
-  const ratio = voice.model === "supertonic" ? 1 : 2 ** (voice.pitch / 12);
-  return trimSilence(resample(await speaker.speak(text, speed / ratio, voice), (ratio * speaker.rate) / RATE));
+/**
+ * At RATE; `speed` above 1 speaks faster; `who` says it. The pitch shift leaves the length as it would be without
+ * it.
+ */
+async function speak(speaker: Speaker, text: string, voice: Voice, speed = 1, who?: number) {
+  const ratio = keepsPitch(voice.model) ? 1 : 2 ** (voice.pitch / 12);
+  return trimSilence(resample(await speaker.speak(text, speed / ratio, voice, who), (ratio * speaker.rate) / RATE));
+}
+
+/** How far a model's line may be sped up, and how much earlier than its line it may start. */
+function leeway(model: VoiceModel) {
+  if (model === "supertonic") return { maxSpeed: MAX_SPEED_SUPERTONIC, lead: LEAD_SUPERTONIC };
+  if (model === "chatterbox") return { maxSpeed: MAX_SPEED_CHATTERBOX, lead: LEAD_CHATTERBOX };
+  return { maxSpeed: MAX_SPEED, lead: 0 };
 }
 
 async function dub(jobId: number, lines: DubLine[], duration: number, end: number, voice: Voice) {
@@ -215,13 +364,7 @@ async function dub(jobId: number, lines: DubLine[], duration: number, end: numbe
   /** The voice a line is read in, its model, and how far that model may be sped up or start early. */
   const readerOf = async (line: DubLine) => {
     const v = line.voice ?? voice;
-    const st = v.model === "supertonic";
-    return {
-      voice: v,
-      speaker: await getSpeaker(jobId, v.model),
-      maxSpeed: st ? MAX_SPEED_SUPERTONIC : MAX_SPEED,
-      lead: st ? LEAD_SUPERTONIC : 0,
-    };
+    return { voice: v, speaker: await getSpeaker(jobId, v.model), ...leeway(v.model) };
   };
   const clips: DubClip[] = [];
   /** Per clip: its line, and its length at the model's own pace and how much faster it was read. */
@@ -234,7 +377,7 @@ async function dub(jobId: number, lines: DubLine[], duration: number, end: numbe
     post({ type: "progress", jobId, done: i, total: lines.length });
     const line = lines[i];
     const { voice: v, speaker, maxSpeed, lead } = await readerOf(line);
-    let audio = await speak(speaker, line.text, v);
+    let audio = await speak(speaker, line.text, v, 1, line.speaker);
     const seconds = audio.length / RATE;
     if (!timed) {
       if (!audio.length) continue;
@@ -251,7 +394,7 @@ async function dub(jobId: number, lines: DubLine[], duration: number, end: numbe
     let speed = 1;
     if (seconds > room && room > 0) {
       speed = Math.min(maxSpeed, seconds / room);
-      audio = await speak(speaker, line.text, v, speed);
+      audio = await speak(speaker, line.text, v, speed, line.speaker);
     }
     if (!audio.length) continue;
     clips.push({ line: i, start, audio });
@@ -284,7 +427,7 @@ async function dub(jobId: number, lines: DubLine[], duration: number, end: numbe
       const { voice: v, speaker, maxSpeed } = await readerOf(lines[m.line]);
       if (m.speed >= maxSpeed) continue;
       if (cancelled.has(jobId)) return post({ type: "cancelled", jobId });
-      const audio = await speak(speaker, lines[m.line].text, v, maxSpeed);
+      const audio = await speak(speaker, lines[m.line].text, v, maxSpeed, lines[m.line].speaker);
       if (!audio.length) continue;
       clips[k].audio = audio;
       m.speed = maxSpeed;
@@ -306,11 +449,12 @@ self.onmessage = (ev: MessageEvent<ToTts>) => {
     cancelled.add(m.jobId);
     return;
   }
+  source = m.source ?? null;
   const job =
     m.type === "dub"
       ? dub(m.jobId, m.lines, m.duration, m.end, m.voice)
       : getSpeaker(m.jobId, m.voice.model)
-          .then((speaker) => speak(speaker, m.text, m.voice))
+          .then((speaker) => speak(speaker, m.text, m.voice, 1, m.speaker))
           .then((audio) => post({ type: "preview", jobId: m.jobId, audio }, [audio.buffer as ArrayBuffer]));
   job
     .catch((e) => post({ type: "error", jobId: m.jobId, message: e instanceof Error ? e.message : String(e) }))

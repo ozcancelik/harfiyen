@@ -104,6 +104,7 @@ export function CaptionStudio({
   onScene,
   speakerCount = 0,
   bleepCount = 0,
+  hasFaces = false,
   children,
 }: {
   settings: CaptionSettings;
@@ -119,6 +120,8 @@ export function CaptionStudio({
   speakerCount?: number;
   /** How many words are censored: the choice of how the captions show them comes with the first. */
   bleepCount?: number;
+  /** Faces were found: the captions can be kept off them. */
+  hasFaces?: boolean;
   /** Shown first (the templates); disabled with the rest. */
   children?: ReactNode;
 }) {
@@ -391,6 +394,19 @@ export function CaptionStudio({
             )}
           />
         </RowGroup>
+        {hasFaces && (
+          <>
+            <Row>
+              <RowLabel wide>{T.captionStudio.avoidFaces}</RowLabel>
+              <Switch
+                checked={settings.avoidFaces !== false}
+                onChange={(e) => onChange({ ...settings, avoidFaces: e.target.checked })}
+                disabled={disabled}
+              />
+            </Row>
+            <Hint>{settings.avoidFaces !== false ? T.captionStudio.avoidFacesHint : T.captionStudio.avoidFacesOff}</Hint>
+          </>
+        )}
       </Section>
 
       <Section title={T.captionStudio.color}>

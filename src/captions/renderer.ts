@@ -9,7 +9,7 @@ import { speakerColor } from "../lib/speakers";
 import { loudWords } from "./emphasis";
 import { captionCss, captionStack, fontById, type CaptionFont } from "./fonts";
 import { presetById, type CaptionSettings, type Preset } from "./style";
-import type { Faces } from "../faces";
+import type { Box, Faces } from "../faces";
 import { placeAway, zonesDuring } from "../faces/avoid";
 
 export interface CaptionImage {
@@ -37,6 +37,8 @@ const POP_IN = 0.16;
 /** A word grows in over WORD_IN seconds (wordIn presets), redrawn in WORD_STEPS steps. */
 const WORD_IN = 0.15;
 const WORD_STEPS = 12;
+/** A caption kept off the faces looks back this many lines for where to stay (awayFromFaces). */
+const STICKY_BACK = 6;
 /** Seconds a word takes to come out of blur ("focus" drifts up, "sharpen" shrinks into place). */
 const FOCUS_IN = { focus: 0.3, sharpen: 0.35 };
 /** Redraws per second while something moves: above any frame rate, so every frame differs. */
@@ -87,6 +89,8 @@ export class CaptionRenderer {
   private tags: number[];
   /** Per group kept off the faces, its top: decided once, so it never moves while it shows. */
   private placed = new Map<Cue, number>();
+  /** Per group index, where the faces are while it shows. */
+  private zones = new Map<number, Box[]>();
 
   constructor(
     words: Word[],
@@ -459,21 +463,35 @@ export class CaptionRenderer {
   /**
    * The top of group `g`'s caption (`h` high, `cw` wide, the speaker's name `top` above it): `y0`, unless that
    * covers a face while it shows; then as near as it can be without (faces/avoid.ts). Decided on its first frame.
+   * A caption that has to move stays where the ones before it went when that is clear too: the few before it are
+   * placed again here, taken as the same size, so the answer does not hang on which frames were drawn first.
    */
   private awayFromFaces(g: Cue, y0: number, h: number, top: number, cw: number): number {
-    const { faces, W, H } = this;
-    if (!faces) return y0;
+    const { faces, W, H, s } = this;
+    if (!faces || s.avoidFaces === false) return y0;
     const had = this.placed.get(g);
     if (had !== undefined) return had;
     const i = this.groups.indexOf(g);
-    const next = this.groups[i + 1];
-    const until = Math.min(g.end + 0.6, next ? next.start : Infinity);
-    const zones = zonesDuring(faces, g.start, until);
     // The whole block, the name included, stays as far from the edges as the style's own places (phone UI).
     const margin = H > W ? 0.16 : 0.08;
-    const y = placeAway(zones, W, H, (W - cw) / 2, (W + cw) / 2, h + top, y0 - top, H * margin, H * (1 - margin) - h - top) + top;
+    let block: number | undefined;
+    for (let j = Math.max(0, i - STICKY_BACK); j <= i; j++)
+      block = placeAway(this.zonesOf(j), W, H, (W - cw) / 2, (W + cw) / 2, h + top, y0 - top, H * margin, H * (1 - margin) - h - top, block);
+    const y = block! + top;
     this.placed.set(g, y);
     return y;
+  }
+
+  /** Where the faces are while group `i` shows (and a little after, up to the next). */
+  private zonesOf(i: number): Box[] {
+    let z = this.zones.get(i);
+    if (!z) {
+      const g = this.groups[i];
+      const next = this.groups[i + 1];
+      z = zonesDuring(this.faces!, g.start, Math.min(g.end + 0.6, next ? next.start : Infinity));
+      this.zones.set(i, z);
+    }
+    return z;
   }
 
   /** The speaker's name at about half the caption's size, with a dot in their colour. */
