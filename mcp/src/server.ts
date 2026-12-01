@@ -42,6 +42,7 @@ import { BUNDLED } from "./fonts";
 import { download, plan } from "./download";
 import { installed, isReady, SPEECH_MODELS, UNIT_IDS, UNITS } from "./models";
 import { fitVoice, speaker, VOICE_INFO, type Voice, type VoiceLang, type VoiceModel } from "./voices";
+import { readTerms } from "../../src/lib/vocabulary";
 import { METHODS, planCuts, punctuate, tellSpeakers, transcribe, translate, waveformOf } from "./pipeline";
 import { isMtLang, LANG_NAMES, MT_LANGS, SPEECH_CODES } from "./lang";
 import { PROJECT_EXT, readProject, writeProject } from "./project";
@@ -252,6 +253,11 @@ server.registerTool(
       end: z.number().min(0).optional().describe("Bitiş, saniye"),
       punctuate: z.boolean().default(true).describe("Noktalama ve büyük harf (Seda için)"),
       numbers: z.enum(["rule", "all", "keep"]).default("rule").describe("rule: 1–9 yazıyla, 10 ve üstü rakamla; all: hepsi rakam; keep: dokunma"),
+      terms: z
+        .array(z.object({ text: z.string().describe("Yazılışı: \"Losomatirid\", \"iPhone\", \"Özcan Çelik\""), heard: z.array(z.string()).optional().describe("Modelin yanlış yazdığı biçimler (\"lo so ma tirit\"); yazıya dökümden sonra text ile değiştirilir") }))
+        .max(300)
+        .optional()
+        .describe("Özel kelimeler: modelin bilmediği isim ve terimler. Model bunları beklenen kelime olarak alır; döküm bitince yanlış yazılışlar düzeltilir, Türkçede addan sonraki ek kesmeyle yazılır (\"Harfiyen'in\"). Projeye kaydedilir, export_project ile uygulamaya geçer"),
       name: z.string().optional(),
       background: Background,
     },
@@ -259,7 +265,8 @@ server.registerTool(
   (a, extra) =>
     heavy("transcribe", extra as unknown as Extra, a.background, async (report) => {
       const file = abs(a.file);
-      const { words, duration } = await transcribe({ ...a, file }, report);
+      const terms = readTerms(a.terms);
+      const { words, duration, fixes } = await transcribe({ ...a, file, terms }, report);
       const t = store.create({
         name: a.name ?? basename(file, extname(file)),
         source: file,
@@ -270,9 +277,11 @@ server.registerTool(
         method: METHODS[a.accuracy],
         lang: a.lang,
         words,
+        ...(terms && { app: { terms } }),
       });
       const lines = render(t, "lines", "transcript");
-      return `${summary(t)}\n\n${trimmed(lines, 4000)}`;
+      const note = terms ? `\nÖzel kelimeler: ${terms.length} kelime, ${fixes} yerde düzeltildi.` : "";
+      return `${summary(t)}${note}\n\n${trimmed(lines, 4000)}`;
     }),
 );
 

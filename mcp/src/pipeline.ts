@@ -9,6 +9,7 @@ import { fromLabels } from "../../src/lib/speakers";
 import { wordsIn } from "../../src/lib/trim";
 import { placeTranslation, sourceKey, splitSentences, type Translation } from "../../src/lib/translation";
 import { writeNumbers, type NumberMode } from "../../src/lib/numbers";
+import { countFixes, fixWords, hotwords, type Term } from "../../src/lib/vocabulary";
 import { BandTracker } from "../../src/render/aura";
 import { plainWord } from "../../src/punct/turkish";
 import { pcmChunks, probe } from "./audio";
@@ -37,14 +38,17 @@ export interface TranscribeOptions {
   end?: number;
   punctuate: boolean;
   numbers: NumberMode;
+  /** "Özel kelimeler": the models are told to expect them, and the transcript is put right by them afterwards. */
+  terms?: Term[];
 }
 
-const optionsFor = (accuracy: Accuracy, lang: SpeechLang): DecodeOptions => ({
+const optionsFor = (accuracy: Accuracy, lang: SpeechLang, terms: Term[] = []): DecodeOptions => ({
   method: METHODS[accuracy],
   lang,
   maxActivePaths: 4,
   lmScale: 0.6,
   lodrScale: -0.5,
+  ...(terms.length && { hotwords: hotwords(terms) }),
 });
 
 /** Words as the model wrote them; Seda's have no punctuation or capitals yet. */
@@ -57,7 +61,7 @@ export async function recognize(o: TranscribeOptions, progress: Progress): Promi
   const end = Math.min(o.end ?? info.duration, info.duration);
   progress(0, `${info_.name} yükleniyor`);
   const engine = await speechEngine(o.model);
-  const rec = engine.createRecognizer(optionsFor(o.accuracy, o.lang));
+  const rec = engine.createRecognizer(optionsFor(o.accuracy, o.lang, o.terms));
   const words: Word[] = [];
   const take = () => words.push(...rec.takeCommitted());
   const span = Math.max(1, end - start);
@@ -98,7 +102,10 @@ export async function transcribe(o: TranscribeOptions, progress: Progress) {
   if (o.punctuate && !SPEECH_MODELS[o.model].punctuates && o.lang === "tr") {
     words = await punctuate(words, (s, m) => progress(0.9 + s * 0.1, m));
   }
-  return { words: writeNumbers(words, o.lang === "tr" ? o.numbers : "keep"), duration };
+  words = writeNumbers(words, o.lang === "tr" ? o.numbers : "keep");
+  // As in the app: punctuation, numbers, then the custom words put right (misheard forms, spelling, apostrophes).
+  const fixed = o.terms?.length ? fixWords(words, o.terms, o.lang) : words;
+  return { words: fixed, duration, fixes: countFixes(words, fixed) };
 }
 
 /** The language a transcript in `from` is translated into unless another is asked for: English, or Turkish for English. */

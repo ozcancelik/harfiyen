@@ -54,7 +54,7 @@ claude mcp add harfiyen -- node --import tsx /yol/harfiyen/mcp/src/server.ts
 | Araç | Ne yapar |
 | --- | --- |
 | `status` | Diskteki modeller, ffmpeg, kayıtlı transkript sayısı |
-| `transcribe` | Ses ya da videoyu kelime zamanlı yazıya döker (Seda, Mihu, Duyu, Whisper), noktalama ve sayı yazımıyla; Whisper 31 dilde (`lang`), Seda, Mihu ve Duyu yalnızca Türkçe |
+| `transcribe` | Ses ya da videoyu kelime zamanlı yazıya döker (Seda, Mihu, Duyu, Whisper), noktalama ve sayı yazımıyla; Whisper 31 dilde (`lang`), Seda, Mihu ve Duyu yalnızca Türkçe. `terms` (özel kelimeler): modelin bilmediği isim ve terimler beklenen kelime olarak verilir, döküm bitince `heard` yanlış yazılışları düzeltilir; projeye kaydedilir |
 | `import_subtitles` | SRT / VTT'yi transkript olarak açar |
 | `import_project`, `export_project`, `set_source` | Web uygulamasının `.harfiyen` projesini açar ve yazar; medya dosyası yeniden bağlanır |
 | `set_range` | Transkriptte kesit (bölüm) seçer ya da kaldırır (saniye ya da kelime sırasıyla); yeniden yazıya döküm yapmadan yalnızca o kesiti dışa aktarır, seslendirir ve videoya yazar |

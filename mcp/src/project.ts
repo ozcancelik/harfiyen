@@ -119,6 +119,8 @@ export function writeProject(t: Transcript, wave?: Waveform): string {
   const speakers = t.speakers && {
     names: t.speakers.names,
     turns: t.speakers.turns.map((x) => ({ start: r3(x.start), end: r3(x.end), speaker: x.speaker })),
+    // The voice each speaker is dubbed in (set in the app); the MCP keeps it so saving the project does not lose it.
+    ...(t.speakers.voices && { voices: t.speakers.voices }),
   };
   const loudness = wave ? (wave.loudness.length ? b64(wave.loudness) : "") : app.loudness;
   return JSON.stringify({

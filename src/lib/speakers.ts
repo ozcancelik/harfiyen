@@ -90,7 +90,7 @@ export function assign(sp: Speakers, start: number, end: number, speaker: number
   turns.push({ start, end, speaker });
   const names = [...sp.names];
   while (names.length <= speaker) names.push(defaultName(names.length));
-  return dropUnused({ names, turns: tidy(turns) });
+  return dropUnused({ ...sp, names, turns: tidy(turns) });
 }
 
 /** `speaker` dubbed in `voice`; null goes back to the dub's own. */
