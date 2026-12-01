@@ -6,7 +6,10 @@ import { readFileSync } from "node:fs";
 import { basename, extname } from "node:path";
 import type { Corner } from "../../src/captions/style";
 import type { Word } from "../../src/engine";
-import { cropFor, framing, RATIO, type Crop } from "../../src/lib/crop";
+import { cropFor, framing, RATIO, type Crop, type Placement } from "../../src/lib/crop";
+import { facesOnFrame } from "../../src/faces/avoid";
+import type { Follow } from "../../src/faces/reframe";
+import { canFollow, followPath, matchSpeakers, placementAt, talkByMouth } from "../../src/faces/reframe";
 import { bleepRanges, censorWords, type Censor } from "../../src/lib/bleep";
 import { keptLength, keptParts, wordsOutside } from "../../src/lib/cuts";
 import { labelWords } from "../../src/lib/speakers";
@@ -79,14 +82,18 @@ function readPhotoOrVideo(file: string): ImageInput {
 const even = (n: number) => Math.max(2, Math.round(n / 2) * 2);
 
 /** The frame, the slice and the fitted picture for the worker, the way the app's export builds them (src/lib/crop.ts). */
-function frameFor(o: RenderOptions, info: MediaInfo, noPicture: boolean): Pick<Encode, "size" | "crop" | "fit"> & { out: { width: number; height: number } } {
+function frameFor(
+  o: RenderOptions,
+  info: MediaInfo,
+  noPicture: boolean,
+): Pick<Encode, "size" | "crop" | "fit"> & { out: { width: number; height: number }; slice: Crop | null; placement: Placement | null } {
   const scaled = (size: { width: number; height: number }) =>
     o.width ? { width: even(o.width), height: even((o.width * size.height) / size.width) } : size;
   if (noPicture) {
     // No picture to cut: the aura (or the kinetic stage) is drawn on a frame of the shape, 1080 on its short side.
     const ratio = o.aspect ? RATIO[o.aspect] : 16 / 9;
     const size = scaled(ratio >= 1 ? { width: even(1080 * ratio), height: 1080 } : { width: 1080, height: even(1080 / ratio) });
-    return { size: o.aspect || o.width ? size : null, crop: null, fit: null, out: size };
+    return { size: o.aspect || o.width ? size : null, crop: null, fit: null, out: size, slice: null, placement: null };
   }
   const own = { width: even(info.width), height: even(info.height) };
   let crop: Crop | null = null;
@@ -96,11 +103,11 @@ function frameFor(o: RenderOptions, info: MediaInfo, noPicture: boolean): Pick<E
     const center = o.cropPosition ? CROP_CENTER[o.cropPosition] : { cx: 0.5, cy: 0.5 };
     crop = { ...cropFor(o.aspect, info.width, info.height, center.cx, center.cy), fit: o.fit, backdrop: o.backdrop ?? "blur" };
   }
-  if (!crop) return { size: o.width ? scaled(own) : null, crop: null, fit: null, out: scaled(own) };
+  if (!crop) return { size: o.width ? scaled(own) : null, crop: null, fit: null, out: scaled(own), slice: null, placement: null };
   const frame = framing(crop, info.width, info.height);
   const size = scaled(frame.size);
-  if (frame.none && !o.width) return { size: null, crop: null, fit: null, out: own };
-  return { size, crop: frame.crop, fit: frame.crop ? null : frame.placement, out: size };
+  if (frame.none && !o.width) return { size: null, crop: null, fit: null, out: own, slice: null, placement: null };
+  return { size, crop: frame.crop, fit: frame.crop ? null : frame.placement, out: size, slice: crop, placement: frame.none ? null : frame.placement };
 }
 
 /** Bitrate for the encoder from the tool's crf: 0.1 bits a pixel at crf 20, double for every 6 below. */
@@ -213,6 +220,7 @@ export async function renderChrome(
     dub: dub ? { original: Math.min(0.5, Math.max(0, o.original ?? 0)) } : undefined,
     bands: wantBands,
     loudness: loud,
+    faces: faceBoxes,
     encode: {
       codec: hevc ? "hevc" : "avc",
       bitrate: bitrateFor(frame.out, o.crf, hevc),
@@ -220,11 +228,24 @@ export async function renderChrome(
       size: frame.size,
       crop: frame.crop,
       fit: frame.fit,
+      follow,
       trim: t.range ? { start: span.start, end: span.end } : null,
       cuts: cuts.length ? cuts : null,
       bleeps: bleeps.length ? bleeps : null,
     },
   });
+
+  // Faces: a crop that follows whoever speaks, and the captions kept off the faces as they fall on the frame.
+  let follow: Follow | null = null;
+  if (o.faces && o.follow && frame.crop && frame.slice && canFollow({ ...frame.slice, follow: true })) {
+    const sp = t.speakers && t.speakers.names.length > 1 ? t.speakers : null;
+    const match = sp ? matchSpeakers(o.faces, sp) : null;
+    const talks = match ? null : talkByMouth(o.faces, t.words);
+    follow = followPath(o.faces, frame.slice, match ? sp : null, match?.face ?? null, talks);
+  } else if (o.follow) {
+    notes.push("Konuşmacıyı takip eden kadraj için yüzler ve kırpma gerekir; kadraj sabit kaldı.");
+  }
+  const faceBoxes = o.faces ? facesOnFrame(o.faces, follow ? (x: number) => placementAt(follow!, x) : frame.placement) : null;
 
   const writing = (s: number, m?: string) => progress(0.15 + 0.85 * s, m);
   let result;

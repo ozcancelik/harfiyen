@@ -1062,6 +1062,8 @@ server.registerTool(
         fit,
         backdrop: a.backdrop ?? (ownCrop ? look.backdrop : undefined),
         cropBox: ownCrop && fit === "fill" ? look.cropBox : undefined,
+        faces: look.faces,
+        follow: ownCrop && fit === "fill" ? look.follow : undefined,
         jumpCut,
         language: a.language,
         dub: a.dub,

@@ -125,6 +125,8 @@ dalga formu uygulamanınkiyle neredeyse aynıdır.
 `render_captions` transkript bir projeden geldiyse (`import_project`) projenin görünümünü varsayılan alır; verdiğin
 parametreler üstüne yazar, `use_project: false` projeyi yok sayar.
 
+Projede yüzler bulunduysa (uygulamada "Yüzler") Chrome yolunda altyazı yüzlerden uzak tutulur ("Yüzlerden uzak tut" açıksa) ve "Kadraj konuşanı takip etsin" açık olan kadraj konuşana kayar. Yüzleri MCP bulmaz, projeden okur; `aspect`/`crop_position` verilirse projenin kadrajı yok sayıldığı için takip de olmaz.
+
 | Projede | Burada |
 | --- | --- |
 | Stil | klasik, karaoke, akış, odak, vurgu, pop, netleş, sade, tek kelime birebir; dolgu → karaoke; cam → klasik (not düşülür) |

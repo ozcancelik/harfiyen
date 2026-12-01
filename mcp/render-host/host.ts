@@ -7,6 +7,7 @@ import type { FontId, UserFont } from "../../src/captions/fonts";
 import { settingsFor, withOverrides, type CaptionSettings, type Corner, type PresetId } from "../../src/captions/style";
 import { addFontFile } from "../../src/captions/userFonts";
 import type { Word } from "../../src/engine";
+import type { Faces } from "../../src/faces";
 import { DEFAULT_KINETIC, type KineticSettings } from "../../src/render/kinetic";
 import type { LogoLayer } from "../../src/render/logoLayer";
 import type { DubMix } from "../../src/tts/dub";
@@ -36,6 +37,8 @@ export interface BurnJob {
   /** Fetch /__bands (the aura and the kinetic stage move with them) and /__loudness (voice emphasis). */
   bands: boolean;
   loudness: boolean;
+  /** The faces on the written frame (faces/avoid.ts: facesOnFrame), to keep the captions off; missing or null not to. */
+  faces?: Faces | null;
   encode: Encode;
 }
 
@@ -214,6 +217,7 @@ window.burn = async (job) => {
     loudness: job.loudness ? await floats("/__loudness") : new Float32Array(0),
     lang: job.lang,
     speakers: job.speakers,
+    faces: job.faces ?? null,
     dub: job.dub ? await dubMix(job.dub.original) : null,
     logo,
     photo,

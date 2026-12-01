@@ -244,6 +244,10 @@ export interface RenderOptions {
   backdrop?: "black" | "blur";
   /** The slice of the picture to keep, as fractions of it (fill); missing crops the middle. */
   cropBox?: { x: number; y: number; w: number; h: number };
+  /** The project's faces (Chrome path): captions keep off them, and a following crop moves to whoever speaks. */
+  faces?: import("../../src/faces").Faces;
+  /** The crop slice follows whoever speaks (needs `faces` and `cropBox`). */
+  follow?: boolean;
   /** Where to place the crop slice when filling an aspect ratio (default: orta). */
   cropPosition?: CropPosition;
   /** Names of the speakers above their lines; false leaves them out. */
