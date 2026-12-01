@@ -1423,7 +1423,7 @@ const SpeakerVoices = z
     }),
   )
   .optional()
-  .describe("Konuşmacı başına ses (önce tell_speakers çalışmış olmalı). Verilmeyen alan yukarıdaki ses ayarından gelir; listede olmayan konuşmacı o sesle okunur.");
+  .describe("Konuşmacı başına ses (önce tell_speakers çalışmış olmalı). Projede (uygulamada) konuşmacıya verilmiş ses varsa o temel alınır (Chatterbox sesleri MCP'de okunmaz, o konuşmacı ana sesle okunur); verilmeyen alan buradan ya da yukarıdaki ses ayarından gelir; sesi olmayan konuşmacı ana sesle okunur.");
 
 const voiceLabel = (v: Voice) => `${VOICE_INFO[v.model].name}${v.model === "supertonic" ? ` ${v.style}` : ""}`;
 
@@ -1435,8 +1435,13 @@ function speakerVoicesOf(
   lang: VoiceLang,
 ): Map<number, { name: string; voice: Voice }> {
   const out = new Map<number, { name: string; voice: Voice }>();
-  if (!asked?.length) return out;
   const names = t.speakers?.names;
+  // The voices given in the app come first; what the tool was asked for goes over them. Chatterbox is WebGPU only, so its speakers keep the base voice.
+  names?.forEach((name, i) => {
+    const own = t.speakers?.voices?.[i];
+    if (own && (own.model as string) !== "chatterbox") out.set(i, { name, voice: fitVoice({ ...own, lang } as Voice) });
+  });
+  if (!asked?.length) return out;
   if (!names?.length) throw new Error("Konuşmacı başına ses için önce tell_speakers ile konuşmacılar ayrılmalı.");
   for (const x of asked) {
     const wanted = x.speaker.trim();
@@ -1444,7 +1449,7 @@ function speakerVoicesOf(
     const index = byName >= 0 ? byName : /^\d+$/.test(wanted) ? Number(wanted) - 1 : -1;
     if (index < 0 || index >= names.length) throw new Error(`"${x.speaker}" diye bir konuşmacı yok; olanlar: ${names.map((n, i) => `${i + 1}. ${n}`).join(", ")}.`);
     const given = { ...(x.voice && { model: x.voice }), ...(x.style && { style: x.style }), ...(x.pitch !== undefined && { pitch: x.pitch }), ...(x.seed !== undefined && { seed: x.seed }) };
-    out.set(index, { name: names[index], voice: fitVoice({ ...base, ...given, lang }) });
+    out.set(index, { name: names[index], voice: fitVoice({ ...(out.get(index)?.voice ?? base), ...given, lang }) });
   }
   return out;
 }
