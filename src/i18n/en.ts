@@ -574,6 +574,7 @@ export const en: Messages = {
     none: "No templates yet. Set up a project the way you like, then save it from the Template section in the Captions tab.",
     makeDefault: "Make default",
     unmakeDefault: "Stop using as default",
+    unmakeDefaultShort: "Unset default",
     rename: "Rename",
     renameLabel: (name: string) => `Rename ${name}`,
     remove: "Delete",

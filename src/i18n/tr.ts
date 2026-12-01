@@ -583,6 +583,7 @@ export const tr = {
     none: "Henüz şablon yok. Bir projeyi istediğin gibi ayarla, sonra Altyazı sekmesindeki Şablon bölümünden kaydet.",
     makeDefault: "Varsayılan yap",
     unmakeDefault: "Varsayılan olmaktan çıkar",
+    unmakeDefaultShort: "Varsayılanı kaldır",
     rename: "Yeniden adlandır",
     renameLabel: (name: string) => `${name} şablonunu yeniden adlandır`,
     remove: "Sil",

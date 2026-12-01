@@ -16,7 +16,7 @@ import {
   type Look,
   type Template,
 } from "../lib/templates";
-import { IconCheck, IconEdit, IconStar, IconTrash } from "./icons";
+import { IconCheck, IconEdit, IconTrash } from "./icons";
 import { Button, Hint, IconButton, LinkButton, Row, RowLabel, Section, SectionActions, Switch } from "./ui";
 import { T } from "../i18n";
 
@@ -326,15 +326,16 @@ function TemplateRow({ t, isDefault }: { t: Template; isDefault: boolean }) {
             <span className="truncate text-[11.5px] text-fg-3">{summary(t)}</span>
           </div>
         )}
-        <IconButton
-          onClick={() => setDefaultTemplate(isDefault ? null : t.id)}
-          title={isDefault ? T.templates.unmakeDefault : T.templates.makeDefault}
-          aria-label={isDefault ? T.templates.unmakeDefault : T.templates.makeDefault}
-          aria-pressed={isDefault}
-          className={isDefault ? "text-cini! hover:text-cini!" : ""}
-        >
-          <IconStar />
-        </IconButton>
+        {!editing && (
+          <LinkButton
+            type="button"
+            onClick={() => setDefaultTemplate(isDefault ? null : t.id)}
+            title={isDefault ? T.templates.unmakeDefault : undefined}
+            className="shrink-0 whitespace-nowrap"
+          >
+            {isDefault ? T.templates.unmakeDefaultShort : T.templates.makeDefault}
+          </LinkButton>
+        )}
         <IconButton
           onClick={() => {
             setName(t.name);
