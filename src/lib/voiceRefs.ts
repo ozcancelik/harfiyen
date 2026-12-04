@@ -53,3 +53,23 @@ export function voiceReferences(words: Word[], speakers: Speakers | undefined): 
   // A short stretch still serves: a poor likeness beats a stranger's voice.
   return refs;
 }
+
+/**
+ * How good a reference `x` makes: how far its speech stands above the noise between the words (dB), and its
+ * length, up to the few seconds that make a likeness. Music or a noisy room under the speech is copied into the
+ * voice; a stretch of a second or two catches too little of it.
+ */
+export function referenceScore(x: Float32Array, rate: number): number {
+  const size = Math.round(0.02 * rate);
+  const levels: number[] = [];
+  for (let i = 0; i + size <= x.length; i += size) {
+    let e = 0;
+    for (let j = i; j < i + size; j++) e += x[j] * x[j];
+    levels.push(Math.sqrt(e / size));
+  }
+  if (levels.length < 10) return -Infinity;
+  levels.sort((a, b) => a - b);
+  const noise = levels[Math.floor(levels.length * 0.1)] + 1e-5;
+  const speech = levels[Math.floor(levels.length * 0.9)];
+  return 20 * Math.log10(speech / noise) + 3 * Math.min(x.length / rate, 6);
+}

@@ -181,6 +181,8 @@ export interface AppLookUpdate {
   fit?: "fill" | "fit";
   backdrop?: "black" | "blur";
   cropPosition?: CropPosition;
+  /** The crop follows whoever speaks ("Kadraj konuşanı takip etsin"). */
+  follow?: boolean;
   mediaSize?: { width: number; height: number };
   jumpCut?: boolean;
   jumpCutOpts?: Partial<JumpCut>;
@@ -242,6 +244,8 @@ export function saveLookToApp(prev: Record<string, unknown> | undefined, u: AppL
     const backdrop = u.backdrop ?? (prevCrop?.backdrop === "black" ? "black" : "blur");
     next.crop = { ...cropFor(aspect, w, h, center.cx, center.cy), fit, backdrop };
   }
+  const crop = obj(next.crop);
+  if (u.follow !== undefined && crop) next.crop = { ...crop, follow: u.follow && crop.fit !== "fit" };
 
   if (u.jumpCut !== undefined || u.jumpCutOpts) {
     const prevJc = obj(prev?.jumpCut);

@@ -72,8 +72,9 @@ claude mcp add harfiyen -- node --import tsx /yol/harfiyen/mcp/src/server.ts
 | `align_text` | Doğru metni (şarkı sözü, konuşma metni) dökümün zamanlarına hizalar |
 | `translate` | tr, en, de, fr, es, ru arasında cümle cümle (`target`); İngilizce olmayan çiftler İngilizce üzerinden iki adımda |
 | `tell_speakers`, `rename_speaker` | Kim ne zaman konuşuyor; adlar SRT, VTT ve videoda görünür |
+| `find_faces` | Videodaki yüzleri bulur ve takip eder (uygulamadaki "Yüzleri bul": YuNet, saniyede 5 bakış, ağız hareketiyle hangi yüzün kimin olduğu); sonuç projeye geçer |
 | `plan_jump_cut` | Kesilecek sessizlikleri ve dolgu seslerini listeler |
-| `render_captions` | Altyazıyı videoya yazar: stil, yazı tipi, sesle vurgula, jump cut, 9:16 / 4:5 / 1:1 / 16:9 kadraj (`crop_position: orta/sol/sag/ust/alt`), seslendirme karıştırma ve seçilen görünümü `.harfiyen` projesine kaydetme (`save_to_project`) |
+| `render_captions` | Altyazıyı videoya yazar: stil, yazı tipi, sesle vurgula, jump cut, 9:16 / 4:5 / 1:1 / 16:9 kadraj (`crop_position: orta/sol/sag/ust/alt`), konuşanı takip eden kadraj (`follow_speaker`), yüzlerden uzak altyazı (`avoid_faces`), seslendirme karıştırma ve seçilen görünümü `.harfiyen` projesine kaydetme (`save_to_project`) |
 | `job_status`, `cancel_job` | `background: true` ile başlatılan işlerin durumu ve çalışan işi (Chrome / ffmpeg süreciyle birlikte) durdurma |
 
 Uzun işler tek tek, sırayla çalışır (modeller belleği paylaşır) ve ilerleme bildirimi gönderir.
@@ -125,7 +126,7 @@ dalga formu uygulamanınkiyle neredeyse aynıdır.
 `render_captions` transkript bir projeden geldiyse (`import_project`) projenin görünümünü varsayılan alır; verdiğin
 parametreler üstüne yazar, `use_project: false` projeyi yok sayar.
 
-Projede yüzler bulunduysa (uygulamada "Yüzler") Chrome yolunda altyazı yüzlerden uzak tutulur ("Yüzlerden uzak tut" açıksa) ve "Kadraj konuşanı takip etsin" açık olan kadraj konuşana kayar. Yüzleri MCP bulmaz, projeden okur; `aspect`/`crop_position` verilirse projenin kadrajı yok sayıldığı için takip de olmaz.
+Yüzler bulunduysa (uygulamada "Yüzleri bul" ya da burada `find_faces`) Chrome yolunda altyazı yüzlerden uzak tutulur ("Yüzlerden uzak tut", `avoid_faces: false` kapatır) ve "Kadraj konuşanı takip etsin" açık olan kadraj konuşana kayar. `follow_speaker: true` dar bir kadrajla (`aspect: "9:16"`) takibi açar; yüzler yoksa `render_captions` önce onları bulur (1 dakikalık video birkaç saniye). Konuşmacılar ayrıldıysa (`tell_speakers`) kadraj konuşmacının yüzüne, değilse ağzı en çok oynayan yüze gider. Uygulamanın kodu kullanılır (`../src/faces`); yalnızca kareler ffmpeg ile okunur.
 
 | Projede | Burada |
 | --- | --- |
@@ -144,17 +145,26 @@ Style değiştirirsen projenin o stile ait boyutu, konumu ve zemini kullanılmaz
 
 ## Seslendirme
 
-Web uygulamasının dört sesi CPU'da çalışır: EMA Lightning (varsayılan), Antalia Mini, Ahenk Cep ve Supertonic 3
-(Türkçe, İngilizce, Almanca, Fransızca, İspanyolca ve Rusça; 10 ses). Hızları yaklaşık olarak gerçek zamanın EMA'da 29, Antalia'da 25, Ahenk'te 16, Supertonic'te
-5 katıdır. Türkçe dışındaki diller her zaman Supertonic'tir.
+Web uygulamasının beş sesi CPU'da çalışır: EMA Lightning (varsayılan), Antalia Mini, Ahenk Cep, Supertonic 3
+(Türkçe, İngilizce, Almanca, Fransızca, İspanyolca ve Rusça; 10 ses) ve Chatterbox (aynı diller). EMA, Antalia, Ahenk ve
+Supertonic gerçek zamandan sırasıyla yaklaşık 29, 25, 16 ve 5 kat hızlıdır. Chatterbox ise gerçek zamandan yaklaşık 2 kat
+yavaştır: 1 dakikalık seslendirme yaklaşık 2 dakika sürer, ilk yükleme birkaç saniyedir. Türkçe dışındaki diller
+Supertonic ya da Chatterbox'tır.
+
+- Chatterbox (`voice: "chatterbox"`) başka dile çeviride her konuşmacıyı kendi sesiyle okur (`style: "own"`, çeviride
+  varsayılan). Her konuşmacının sesi, dosyada tek başına konuştuğu yerlerin en temizinden alınır (uygulamanın
+  `voiceRefs.ts`'i), bu yüzden önce `tell_speakers` çalıştırılmalı. Kendi ses yalnızca dosyanın dilinden başka bir dile
+  seslendirmede olur; aynı dilde birinin sesiyle söylemediği bir şeyi söyletmemek için istenirse hata verir. Ayrıca
+  hazır erkek ve kadın ses var (`male`, `female`). Satır kendi hızında bir kez okunur, yerine sığmazsa perdesi
+  değişmeden en fazla 1,3 kat sıkıştırılır.
 
 - `dub`: transkripti ya da çevirisini (`language: translation`) okur. Her satır kendi zamanında başlar; yerine sığmayan
-  satır en fazla 1,35 kat (Supertonic'te 1,15) hızlı okunur, taşan son satırlar öncekilerin sessizliğine kayar, hâlâ
+  satır en fazla 1,35 kat (Supertonic'te 1,15, Chatterbox'ta 1,3) hızlı okunur, taşan son satırlar öncekilerin sessizliğine kayar, hâlâ
   sığmayan için uyarı verilir. Başka dilde voice-over (tr, en, de, fr, es, ru): `translate` (`target`), sonra `dub` ile `language: translation`.
 - `speaker_voices` (`dub`): konuşmacıları `tell_speakers` ile ayırdıktan sonra her birine ayrı ses verilir, örneğin
   `[{ speaker: "Konuşmacı 1", style: "M3" }, { speaker: "2", style: "F1" }]`. Konuşmacı adıyla ya da numarasıyla (1'den)
   seçilir; verilmeyen alan genel ses ayarından gelir, listede olmayan konuşmacı genel sesle okunur. Bir satırı, ilk
-  kelimesini söyleyen konuşmacı okur. Supertonic'te sesler M1–M5 ve F1–F5; diğer modellerde tek ses vardır, orada `pitch` ve
+  kelimesini söyleyen konuşmacı okur. Supertonic'te sesler M1–M5 ve F1–F5, Chatterbox'ta `own`, `male`, `female`; diğer modellerde tek ses vardır, orada `pitch` ve
   `seed` ayırır. Birden çok model kullanılırsa hepsi bellekte tutulur.
 - `render_captions` seslendirmeyi varsa karıştırır (`original_volume` 0–0,5, uygulamadaki gibi varsayılan 0: dosyanın
   kendi sesi duyulmaz). Seslendirmeyle aynı dildeki altyazı sesin zamanını izler (`follow_dub`); jump cut okunan

@@ -41,17 +41,23 @@ import { dubBySentence, dubKey, dubLines, dubWavPath, loadDub, placeLines, remov
 import { BUNDLED } from "./fonts";
 import { download, plan } from "./download";
 import { installed, isReady, SPEECH_MODELS, UNIT_IDS, UNITS } from "./models";
-import { fitVoice, speaker, VOICE_INFO, type Voice, type VoiceLang, type VoiceModel } from "./voices";
+import { fitVoice, OWN_VOICE, speaker, VOICE_INFO, type SpeakContext, type Voice, type VoiceLang, type VoiceModel } from "./voices";
+import { voiceReferences } from "../../src/lib/voiceRefs";
 import { readTerms } from "../../src/lib/vocabulary";
 import { METHODS, planCuts, punctuate, tellSpeakers, transcribe, translate, waveformOf } from "./pipeline";
 import { isMtLang, LANG_NAMES, MT_LANGS, SPEECH_CODES } from "./lang";
 import { PROJECT_EXT, readProject, writeProject } from "./project";
 import { probe } from "./audio";
+import { describeFaces, findFaces, keepFaces, savedFaces } from "./faces";
 import * as store from "./transcript";
 import type { Transcript } from "./transcript";
 
 // stdout carries the protocol: anything printed there would corrupt it.
 console.log = console.error;
+
+// onnxruntime turns float16 data into a Float16Array where the runtime has one (Node 26), and onnxruntime-node's
+// binding cannot read that yet. Without it float16 stays a Uint16Array, as on older Node. Before any tensor is made.
+delete (globalThis as { Float16Array?: unknown }).Float16Array;
 
 // The package's own version: package.json sits one level up from both src/server.ts and dist/server.js.
 const { version } = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8")) as { version: string };
@@ -909,6 +915,24 @@ server.registerTool(
   },
 );
 
+server.registerTool(
+  "find_faces",
+  {
+    title: "Yüzleri bul",
+    description:
+      "Videodaki yüzleri bulur ve zaman içinde takip eder (uygulamadaki \"Yüzleri bul\" ile aynı model ve kod: YuNet, saniyede 5 bakış). Her yüzün ağzının ne kadar oynadığı da ölçülür; konuşmacılar ayrıldıysa (tell_speakers) hangi yüzün kimin olduğu buradan tahmin edilir. Sonuç transkriptte saklanır ve export_project ile projeye geçer. render_captions bunları kullanır: follow_speaker ile dar kadraj konuşanı takip eder, altyazı yüzlerden uzak durur. render_captions gerekirse yüzleri kendisi de bulur; bu araç önceden bakmak ya da yeniden bulmak içindir.",
+    inputSchema: { id: z.string(), background: Background },
+  },
+  (a, extra) =>
+    heavy("find_faces", extra as unknown as Extra, a.background, async (report) => {
+      const t = store.load(a.id);
+      const faces = await findFaces(t, report);
+      keepFaces(t, faces);
+      store.save(t);
+      return describeFaces(t, faces);
+    }),
+);
+
 const JumpCutShape = {
   gap: z.number().min(0.1).default(0.6).describe("Kesilecek en kısa sessizlik, saniye"),
   pad: z.number().min(0).default(0.15).describe("Konuşmanın iki yanında kalan sessizlik, saniye"),
@@ -1003,6 +1027,8 @@ server.registerTool(
       aspect: z.enum(["9:16", "4:5", "1:1", "16:9"]).optional().describe("Kadraj; verilirse projenin kırpma kutusu yok sayılır ve crop_position konumundan kırpılır"),
       crop_position: z.enum(["orta", "sol", "sag", "ust", "alt"]).optional().describe("fill modunda kırpma kutusunun konumu: orta (varsayılan), sol, sag, ust, alt"),
       fit: z.enum(["fill", "fit"]).optional().describe("fill: kareyi kapla, taşanı kes; fit: tamamı görünsün, boşluk siyah ya da bulanık"),
+      follow_speaker: z.boolean().optional().describe("Kadraj konuşanı takip etsin (uygulamadaki \"Kadraj konuşanı takip etsin\"): aspect ile dar bir kadraj (ör. 9:16) ve fill gerekir. Konuşmacılar ayrıldıysa (tell_speakers) konuşmacının yüzüne, değilse ağzı en çok oynayan yüze gider. Yüzler bulunmadıysa önce bulunur. Yalnızca Chrome yolunda. Verilmezse projenin ayarı"),
+      avoid_faces: z.boolean().optional().describe("Altyazı yüzlerin üstüne düşmesin (uygulamadaki \"Yüzlerden uzak tut\"): yüzler bulunduysa varsayılan açık; true verilirse ve yüzler yoksa önce bulunur; false kapatır. Yalnızca Chrome yolunda"),
       backdrop: z.enum(["black", "blur"]).optional().describe("fit'te görüntünün çevresi: siyah ya da görüntünün kendisi bulanık"),
       jump_cut: z.boolean().optional().describe("Sessizlikleri ve dolgu seslerini videodan çıkar; verilmezse projenin ayarı"),
       ...JumpCutOptional,
@@ -1029,6 +1055,7 @@ server.registerTool(
       // A ratio or position asked for here replaces the project's crop; a fit asked for drops the crop box (a box is a fill).
       const ownCrop = a.aspect === undefined && a.crop_position === undefined;
       const fit = a.fit ?? (ownCrop ? look.fit : undefined) ?? "fill";
+      const follow = fit === "fill" ? (a.follow_speaker ?? (ownCrop ? look.follow : undefined)) : undefined;
       const jumpCut =
         a.jump_cut === false
           ? undefined
@@ -1062,8 +1089,8 @@ server.registerTool(
         fit,
         backdrop: a.backdrop ?? (ownCrop ? look.backdrop : undefined),
         cropBox: ownCrop && fit === "fill" ? look.cropBox : undefined,
-        faces: look.faces,
-        follow: ownCrop && fit === "fill" ? look.follow : undefined,
+        faces: look.faces ?? savedFaces(t),
+        follow,
         jumpCut,
         language: a.language,
         dub: a.dub,
@@ -1093,9 +1120,24 @@ server.registerTool(
       ].some((x) => x !== undefined);
       const chrome = a.engine === "ffmpeg" ? null : findChrome();
       if (!chrome && (a.engine === "chrome" || asked)) throw new Error(missingChrome());
+      // The faces, found here when a following crop or captions kept off them are asked for and there are none yet.
+      const faceNotes: string[] = [];
+      if (!chrome && (a.follow_speaker || a.avoid_faces)) {
+        faceNotes.push("Konuşanı takip eden kadraj ve yüzlerden uzak altyazı yalnızca Chrome yolunda var; ffmpeg yolunda kadraj sabit kaldı.");
+      } else if (chrome && !opts.faces && (follow || a.avoid_faces) && t.source) {
+        if (follow && !opts.aspect) faceNotes.push("follow_speaker için dar bir kadraj gerekir (aspect, ör. 9:16).");
+        else {
+          const faces = await findFaces(t, (p, m) => report(p * 0.3, m));
+          keepFaces(t, faces);
+          store.save(t);
+          opts.faces = faces;
+          faceNotes.push(faces.tracks.length ? `Yüzler bulundu: ${faces.tracks.length} yüz.` : "Görüntüde yüz bulunamadı; kadraj sabit kaldı.");
+        }
+      }
       const standIn = !chrome && a.engine === "auto" ? "Chrome bulunamadı; altyazı ffmpeg ile yazıldı, uygulamadakinden farklı çizilebilir (konuşmacı adı gibi). Chrome kurulursa uygulamanın kendi çizimi kullanılır." : "";
 
       const early: string[] = standIn ? [standIn] : [];
+      early.push(...faceNotes);
       if (look.missingFont && !a.font_file && !a.font && !hidden) {
         early.push("Projede kendi yüklediğin bir yazı tipi var; dosyası projede olmadığı için varsayılan yazı tipi kullanıldı (font_file ile verilebilir).");
       }
@@ -1132,6 +1174,7 @@ server.registerTool(
         ...(a.text_background && { background: a.text_background }),
         ...(a.speaker_names !== undefined && { speakerNames: a.speaker_names }),
         ...(a.censor !== undefined && { censor: a.censor }),
+        ...(a.avoid_faces !== undefined && { avoidFaces: a.avoid_faces }),
         ...(a.aura && { aura: a.aura }),
         ...(a.aura_style && { auraStyle: a.aura_style }),
       };
@@ -1158,6 +1201,7 @@ server.registerTool(
           fit: a.fit,
           backdrop: a.backdrop,
           cropPosition: a.crop_position,
+          follow: a.follow_speaker,
           mediaSize: mediaInfo && mediaInfo.hasVideo ? { width: mediaInfo.width, height: mediaInfo.height } : undefined,
           jumpCut: a.jump_cut,
           jumpCutOpts: jumpCut,
@@ -1406,9 +1450,19 @@ server.registerTool(
 );
 
 const VoiceShape = {
-  voice: z.enum(["ema", "mini", "ahenk", "supertonic"]).default("ema").describe("Ses modeli: ema (EMA Lightning, varsayılan), mini (Antalia Mini), ahenk (Ahenk Cep: rakamları en iyi okuyan, biraz yavaş), supertonic (tr, en, de, fr, es, ru; 10 ses). Türkçe dışındaki diller her zaman Supertonic'tir."),
-  style: z.enum(["M1", "M2", "M3", "M4", "M5", "F1", "F2", "F3", "F4", "F5"]).default("M3").describe("Yalnızca Supertonic'in sesi: M erkek, F kadın"),
-  pitch: z.number().min(-4).max(4).default(0).describe("Ses tonu, yarım ton adımlarla; negatif daha kalın. Supertonic'te yok"),
+  voice: z
+    .enum(["ema", "mini", "ahenk", "supertonic", "chatterbox"])
+    .default("ema")
+    .describe(
+      "Ses modeli: ema (EMA Lightning, varsayılan), mini (Antalia Mini), ahenk (Ahenk Cep: rakamları en iyi okuyan, biraz yavaş), supertonic (tr, en, de, fr, es, ru; 10 ses), chatterbox (tr, en, de, fr, es, ru; başka dile çeviride her konuşmacıyı kendi sesiyle okur, ayrıca hazır erkek ve kadın ses; 866 MB, işlemcide gerçek zamanın yaklaşık 2 katı sürer). Türkçe dışındaki diller Supertonic ya da Chatterbox'tır.",
+    ),
+  style: z
+    .enum(["M1", "M2", "M3", "M4", "M5", "F1", "F2", "F3", "F4", "F5", "male", "female", "own"])
+    .optional()
+    .describe(
+      "Supertonic'te M1–M5 (erkek), F1–F5 (kadın), varsayılan M3. Chatterbox'ta male, female ya da own: own her konuşmacıyı dosyadaki kendi sesiyle okur ve yalnızca dosyanın dilinden başka bir dile seslendirmede olur (aynı dilde birinin ağzına söylemediği sözü koymamak için); Chatterbox'ta varsayılan, izin varsa own, yoksa male",
+    ),
+  pitch: z.number().min(-4).max(4).default(0).describe("Ses tonu, yarım ton adımlarla; negatif daha kalın. Supertonic ve Chatterbox'ta yok"),
   seed: z.number().int().min(0).default(0).describe("Aynı sesi farklı bir vurguyla okutur"),
 };
 
@@ -1417,15 +1471,21 @@ const SpeakerVoices = z
     z.object({
       speaker: z.string().describe("Konuşmacının adı (tell_speakers, rename_speaker) ya da numarası (1'den)"),
       voice: VoiceShape.voice.removeDefault().optional(),
-      style: VoiceShape.style.removeDefault().optional(),
+      style: VoiceShape.style,
       pitch: VoiceShape.pitch.removeDefault().optional(),
       seed: VoiceShape.seed.removeDefault().optional(),
     }),
   )
   .optional()
-  .describe("Konuşmacı başına ses (önce tell_speakers çalışmış olmalı). Projede (uygulamada) konuşmacıya verilmiş ses varsa o temel alınır (Chatterbox sesleri MCP'de okunmaz, o konuşmacı ana sesle okunur); verilmeyen alan buradan ya da yukarıdaki ses ayarından gelir; sesi olmayan konuşmacı ana sesle okunur.");
+  .describe("Konuşmacı başına ses (önce tell_speakers çalışmış olmalı). Projede (uygulamada) konuşmacıya verilmiş ses varsa o temel alınır; verilmeyen alan buradan ya da yukarıdaki ses ayarından gelir; sesi olmayan konuşmacı ana sesle okunur.");
 
-const voiceLabel = (v: Voice) => `${VOICE_INFO[v.model].name}${v.model === "supertonic" ? ` ${v.style}` : ""}`;
+const CHATTERBOX_STYLE: Record<string, string> = { own: "kendi sesi", male: "erkek", female: "kadın" };
+const voiceLabel = (v: Voice) =>
+  `${VOICE_INFO[v.model].name}${v.model === "supertonic" ? ` ${v.style}` : v.model === "chatterbox" ? ` (${CHATTERBOX_STYLE[v.style] ?? v.style})` : ""}`;
+
+/** Why a speaker's own voice cannot be used here; the rule is the app's (src/tts/voice.ts, OWN_VOICE). */
+const OWN_SAME_LANG =
+  "Kendi ses (style: own) yalnızca dosyanın dilinden başka bir dile seslendirmede kullanılır: aynı dilde birinin sesiyle söylemediği sözleri söyletmek olur. Önce translate, sonra language=translation; ya da Chatterbox'ın hazır sesi (male, female).";
 
 /** Each listed speaker's voice, by the speaker's number: the base voice with what was given on top. */
 function speakerVoicesOf(
@@ -1436,10 +1496,10 @@ function speakerVoicesOf(
 ): Map<number, { name: string; voice: Voice }> {
   const out = new Map<number, { name: string; voice: Voice }>();
   const names = t.speakers?.names;
-  // The voices given in the app come first; what the tool was asked for goes over them. Chatterbox is WebGPU only, so its speakers keep the base voice.
+  // The voices given in the app come first; what the tool was asked for goes over them.
   names?.forEach((name, i) => {
     const own = t.speakers?.voices?.[i];
-    if (own && (own.model as string) !== "chatterbox") out.set(i, { name, voice: fitVoice({ ...own, lang } as Voice) });
+    if (own) out.set(i, { name, voice: fitVoice({ ...own, lang } as Voice) });
   });
   if (!asked?.length) return out;
   if (!names?.length) throw new Error("Konuşmacı başına ses için önce tell_speakers ile konuşmacılar ayrılmalı.");
@@ -1464,11 +1524,14 @@ const SAMPLE: Record<VoiceLang, string> = {
   ru: "Здравствуйте, дубляж будет озвучен этим голосом.",
 };
 
-function voiceOf(a: { voice: VoiceModel; style: string; pitch: number; seed: number }, lang: string) {
+/** `ownAllowed`: the dub is of a file, into another language than its own (OWN_VOICE). */
+function voiceOf(a: { voice: VoiceModel; style?: string; pitch: number; seed: number }, lang: string, ownAllowed = false) {
   if (!isMtLang(lang)) throw new Error(`Seslendirme ${LANG_NAMES[lang] ?? lang} için yok; okunabilen diller: tr, en, de, fr, es, ru.`);
-  const asked: Voice = { lang, model: a.voice, style: a.style, pitch: a.pitch, seed: a.seed };
+  if (a.style === OWN_VOICE && !ownAllowed) throw new Error(OWN_SAME_LANG);
+  const style = a.style ?? (a.voice === "chatterbox" ? (ownAllowed ? OWN_VOICE : "male") : "M3");
+  const asked: Voice = { lang, model: a.voice, style, pitch: a.pitch, seed: a.seed };
   const voice = fitVoice(asked);
-  const note = voice.model !== asked.model ? `\nNot: ${lang === "tr" ? "Bu sesi" : `${LANG_NAMES[lang]} dilini`} yalnızca Supertonic okur; ses Supertonic'e çevrildi.` : "";
+  const note = voice.model !== asked.model ? `\nNot: ${lang === "tr" ? "Bu sesi" : `${LANG_NAMES[lang]} dilini`} yalnızca Supertonic ve Chatterbox okur; ses Supertonic'e çevrildi.` : "";
   return { voice, note };
 }
 
@@ -1477,7 +1540,7 @@ server.registerTool(
   {
     title: "Seslendir",
     description:
-      "Transkripti (ya da çevirisini) yapay bir sesle okuyup her satırı kendi zamanında yerleştirir. Yerine sığmayan satır 1,35 kata kadar hızlı okunur, taşan son satırlar öncekilerin sessizliğine kayar. Sonuç kaydedilir: render_captions seslendirmeyi videoya karıştırır, altyazıyı sesin zamanına uydurur; export_dub WAV olarak verir. Videoya başka dilde voice-over için (tr, en, de, fr, es, ru) önce translate, sonra language=translation; Türkçe dışındaki diller Supertonic ile okunur. Supertonic dışındaki sesler hızlıdır; Supertonic gerçek zamanın birkaç katı hızında çalışır.",
+      "Transkripti (ya da çevirisini) yapay bir sesle okuyup her satırı kendi zamanında yerleştirir. Yerine sığmayan satır 1,35 kata kadar (Supertonic 1,15, Chatterbox 1,3) hızlı okunur, taşan son satırlar öncekilerin sessizliğine kayar. Sonuç kaydedilir: render_captions seslendirmeyi videoya karıştırır, altyazıyı sesin zamanına uydurur; export_dub WAV olarak verir. Videoya başka dilde voice-over için (tr, en, de, fr, es, ru) önce translate, sonra language=translation; Türkçe dışındaki diller Supertonic ya da Chatterbox ile okunur. Herkes kendi sesiyle konuşsun diye: tell_speakers, translate, sonra voice=chatterbox (style own varsayılan): her konuşmacının sesi dosyada tek başına konuştuğu en temiz yerden alınır. Kendi ses yalnızca başka dile çeviride olur. Chatterbox işlemcide gerçek zamanın yaklaşık 2 katı sürer (1 dakikalık seslendirme ~2 dakika; uzun işte background kullan); diğer sesler hızlıdır.",
     inputSchema: { id: z.string(), language: Language, ...VoiceShape, speaker_voices: SpeakerVoices, background: Background },
   },
   (a, extra) =>
@@ -1488,19 +1551,29 @@ server.registerTool(
       const words = tr ? t.translation!.words : t.words;
       const lang = tr ? t.translation!.lang : t.lang;
       if (!words.length) throw new Error("Okunacak metin yok.");
-      const { voice, note } = voiceOf(a, lang);
+      const ownAllowed = tr && lang !== t.lang && !!t.source;
+      const { voice, note } = voiceOf(a, lang, ownAllowed);
       const allLines = dubLines(words, dubBySentence(lang, t.lang));
       const lines = t.range ? allLines.filter((l) => l.end > t.range!.start && l.start < t.range!.end) : allLines;
       if (!lines.length) throw new Error("Seçili bölümde okunacak metin yok.");
       const keyWords = t.range ? words.filter((w) => w.end > t.range!.start && w.start < t.range!.end) : words;
       // A line is read by whoever says its first word.
       const per = speakerVoicesOf(a.speaker_voices, t, voice, voice.lang);
-      const who = per.size ? labelWords(words, t.speakers) : words;
+      // Own voices asked for here must be allowed; those set in the app read in a ready-made voice instead, as there.
+      if (!ownAllowed) {
+        if (a.speaker_voices?.some((x) => x.style === OWN_VOICE)) throw new Error(OWN_SAME_LANG);
+        for (const x of per.values()) if (x.voice.style === OWN_VOICE) x.voice = { ...x.voice, style: "male" };
+      }
+      const who = t.speakers ? labelWords(words, t.speakers) : words;
       const voiceAt = (i: number) => per.get(who[lines[i].first]?.speaker ?? -1)?.voice ?? voice;
+      // Where speakers' own voices are taken from: the stretches of the file where each speaks alone.
+      const own = ownAllowed && (voice.style === OWN_VOICE || [...per.values()].some((x) => x.voice.style === OWN_VOICE));
+      const source = own ? { file: t.source!, refs: voiceReferences(t.words, t.speakers) } : null;
+      const ctx = (i: number): SpeakContext => ({ who: who[lines[i].first]?.speaker, source });
       const start = t.range?.start ?? 0;
       const end = t.range?.end ?? t.duration;
       const started = Date.now();
-      const { clips, overflow } = await placeLines(lines, t.duration, end, per.size ? voiceAt : voice, report, start);
+      const { clips, overflow } = await placeLines(lines, t.duration, end, per.size ? voiceAt : voice, report, start, ctx);
       const meta: DubMeta = {
         voice,
         ...(per.size && { speakerVoices: [...per].map(([speaker, x]) => ({ speaker, name: x.name, voice: x.voice })) }),
@@ -1517,7 +1590,7 @@ server.registerTool(
       saveDub(t.id, meta, clips);
       const spoken = meta.clips.reduce((n, c) => n + c.seconds, 0);
       const warn = overflow ? `\nUyarı: ${overflow.start.toFixed(1)}. saniyedeki son cümle sığmıyor, ${overflow.seconds.toFixed(1)} sn taşıyor; cümle kısaltılabilir.` : "";
-      return `Seslendirildi: ${meta.clips.length}/${lines.length} satır, ${spoken.toFixed(1)} sn ses (${VOICE_INFO[voice.model].name}${voice.model === "supertonic" ? ` ${voice.style}` : ""}), ${meta.elapsed.toFixed(1)} sn sürdü.${per.size ? `\n${[...per].map(([, x]) => `${x.name}: ${voiceLabel(x.voice)}`).join(", ")}` : ""}${warn}${note}`;
+      return `Seslendirildi: ${meta.clips.length}/${lines.length} satır, ${spoken.toFixed(1)} sn ses (${voiceLabel(voice)}), ${meta.elapsed.toFixed(1)} sn sürdü.${per.size ? `\n${[...per].map(([, x]) => `${x.name}: ${voiceLabel(x.voice)}`).join(", ")}` : ""}${warn}${note}`;
     }),
 );
 

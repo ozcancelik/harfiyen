@@ -1,5 +1,5 @@
 // Chatterbox Multilingual (Resemble AI, MIT), the v2 ONNX export with classifier-free guidance and alignment
-// attention (hugbos/chatterbox-multilingual-ONNX-v2), on WebGPU: 23 languages, in a voice taken from a few
+// attention (hugbos/chatterbox-multilingual-ONNX-v2), on WebGPU (the MCP server runs it on the CPU): 23 languages, in a voice taken from a few
 // seconds of reference speech. Four graphs:
 //
 //   speech encoder   reference audio (24 kHz) -> conditioning: a prompt for the language model (embeddings and
@@ -345,7 +345,8 @@ function level(x: Float32Array): Float32Array {
   return x;
 }
 
-type Sessions = Record<"encoder" | "embed" | "lm" | "decoder", InferenceSession>;
+export type ChatterboxSessions = Record<"encoder" | "embed" | "lm" | "decoder", InferenceSession>;
+type Sessions = ChatterboxSessions;
 
 export class Chatterbox {
   readonly rate: number;
@@ -385,6 +386,19 @@ export class Chatterbox {
       embed: await open("embed_tokens_v2"),
       lm: await open("language_model_v2_q4", { preferredOutputLocation: cache }),
       decoder: await open("conditional_decoder_n6"),
+    };
+    return Chatterbox.withSessions(ort, meta, sessions, files);
+  }
+
+  /**
+   * With sessions made elsewhere (the MCP server makes them on the CPU, from the files on disk); `files` needs only
+   * the tokenizer and the ready-made voices.
+   */
+  static withSessions(ort: Ort, meta: ChatterboxManifest, sessions: Sessions, files: Map<string, Uint8Array>) {
+    const get = (name: string) => {
+      const f = files.get(name);
+      if (!f) throw new Error(`${name} missing`);
+      return f;
     };
     const tokenizer = new ChatterboxTokenizer(JSON.parse(new TextDecoder().decode(get("tokenizer.json"))) as TokenizerJson);
     const presets = new Map<string, Float32Array>();

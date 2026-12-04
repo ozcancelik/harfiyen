@@ -28,6 +28,7 @@ import { stretch } from "../tts/stretch";
 import { Supertonic, type SupertonicManifest } from "../tts/supertonic";
 import { fetchAll, fetchManifest } from "./modelStore";
 import { readPcm } from "./pcm";
+import { referenceScore } from "../lib/voiceRefs";
 import { W } from "../i18n/worker";
 
 declare const self: DedicatedWorkerGlobalScope;
@@ -131,26 +132,6 @@ function referencesOf(who: number | undefined) {
   if (own.length) return own;
   const any = refs.filter((r) => r.speaker === -1);
   return any.length ? any : refs.slice(0, 1);
-}
-
-/**
- * How good a reference `x` makes: how far its speech stands above the noise between the words (dB), and its
- * length, up to the few seconds that make a likeness. Music or a noisy room under the speech is copied into the
- * voice; a stretch of a second or two catches too little of it.
- */
-function referenceScore(x: Float32Array, rate: number): number {
-  const size = Math.round(0.02 * rate);
-  const levels: number[] = [];
-  for (let i = 0; i + size <= x.length; i += size) {
-    let e = 0;
-    for (let j = i; j < i + size; j++) e += x[j] * x[j];
-    levels.push(Math.sqrt(e / size));
-  }
-  if (levels.length < 10) return -Infinity;
-  levels.sort((a, b) => a - b);
-  const noise = levels[Math.floor(levels.length * 0.1)] + 1e-5;
-  const speech = levels[Math.floor(levels.length * 0.9)];
-  return 20 * Math.log10(speech / noise) + 3 * Math.min(x.length / rate, 6);
 }
 
 /** `start`..`end` of `file`, mono at `rate`; null when the browser cannot decode it here. */

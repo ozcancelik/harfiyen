@@ -61,8 +61,8 @@ export async function probe(file: string): Promise<MediaInfo> {
   };
 }
 
-/** Mono 16 kHz float audio of start..end seconds, a piece at a time. */
-export async function* pcmChunks(file: string, start = 0, end?: number): AsyncGenerator<Float32Array> {
+/** Mono float audio of start..end seconds at `rate` (16 kHz, what the speech models hear), a piece at a time. */
+export async function* pcmChunks(file: string, start = 0, end?: number, rate = 16000): AsyncGenerator<Float32Array> {
   throwIfCancelled();
   const args = ["-v", "error", "-nostdin"];
   if (start > 0) args.push("-ss", String(start));
@@ -72,7 +72,7 @@ export async function* pcmChunks(file: string, start = 0, end?: number): AsyncGe
   const channels = (await probe(file)).channels;
   throwIfCancelled();
   const mix = channels > 1 ? ["-af", `pan=mono|c0=${Array.from({ length: channels }, (_, i) => `${(1 / channels).toFixed(6)}*c${i}`).join("+")}`] : [];
-  args.push("-vn", ...mix, "-ac", "1", "-ar", "16000", "-f", "f32le", "pipe:1");
+  args.push("-vn", ...mix, "-ac", "1", "-ar", String(rate), "-f", "f32le", "pipe:1");
   const p = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"] });
   const sig = signal();
   const onAbort = () => p.kill();
@@ -139,4 +139,44 @@ export function ffmpeg(args: string[], onProgress?: (seconds: number) => void): 
       else reject(new Error(`ffmpeg hata verdi: ${err.trim().split("\n").slice(-4).join(" ")}`));
     });
   });
+}
+
+/**
+ * The picture of start..end seconds, `fps` times a second, scaled to `width`×`height` RGBA, one Uint8Array per
+ * picture: the i-th is the picture at start + i / fps. ffmpeg turns a phone video upright, as probe() reports it.
+ */
+export async function* rgbaFrames(file: string, start: number, end: number, fps: number, width: number, height: number): AsyncGenerator<Uint8Array> {
+  throwIfCancelled();
+  const args = ["-v", "error", "-nostdin"];
+  if (start > 0) args.push("-ss", String(start));
+  args.push("-i", file, "-t", String(Math.max(0, end - start)));
+  args.push("-an", "-vf", `fps=${fps},scale=${width}:${height}:flags=area`, "-pix_fmt", "rgba", "-f", "rawvideo", "pipe:1");
+  const p = spawn(FFMPEG, args, { stdio: ["ignore", "pipe", "pipe"] });
+  const sig = signal();
+  const onAbort = () => p.kill();
+  sig?.addEventListener("abort", onAbort, { once: true });
+  let err = "";
+  p.stderr.on("data", (d) => (err += d));
+  const exited = new Promise<number>((resolve, reject) => {
+    p.on("error", (e) => reject(new Error(`ffmpeg çalıştırılamadı (${FFMPEG}): ${e.message}`)));
+    p.on("close", (code) => resolve(code ?? 1));
+  });
+  const size = width * height * 4;
+  let buf: Buffer = Buffer.alloc(0);
+  try {
+    for await (const chunk of p.stdout as AsyncIterable<Buffer>) {
+      throwIfCancelled();
+      buf = buf.length ? Buffer.concat([buf, chunk]) : chunk;
+      while (buf.length >= size) {
+        yield new Uint8Array(buf.subarray(0, size));
+        buf = buf.subarray(size);
+      }
+    }
+  } finally {
+    sig?.removeEventListener("abort", onAbort);
+    if (p.exitCode === null) p.kill();
+  }
+  throwIfCancelled();
+  const code = await exited;
+  if (code !== 0 && code !== null) throw new Error(`Görüntü çözülemedi: ${err.trim().split("\n").slice(-2).join(" ")}`);
 }

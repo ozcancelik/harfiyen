@@ -1,5 +1,5 @@
-// The four text-to-speech models (src/tts), loaded from disk on the CPU and put behind one speak(). The loading is
-// the web app's (src/worker/tts.worker.ts) without the worker, the download and the GPU.
+// The text-to-speech models (src/tts), loaded from disk on the CPU and put behind one speak(). The loading is the
+// web app's (src/worker/tts.worker.ts) without the worker, the download and the GPU; Chatterbox is in chatterbox.ts.
 
 import { join } from "node:path";
 import * as ortNode from "onnxruntime-node";
@@ -10,22 +10,28 @@ import { createFrontend, decodeAsset, type Frontend } from "../../src/tts/antali
 import { Engine as MiniEngine, speak as miniSpeak, type MiniManifest } from "../../src/tts/antalia-mini/tts";
 import { Ema, loadNormalizer, RATE, type EmaMeta } from "../../src/tts/ema";
 import { Supertonic, type SupertonicManifest } from "../../src/tts/supertonic";
+import { CHATTERBOX_RATE, CHATTERBOX_VOICES, OWN_VOICE, speakChatterbox, type OwnVoiceSource } from "./chatterbox";
 import { readBytes, readJson, requireUnit } from "./models";
 
 const ort = ortNode as unknown as Ort;
 
 export { RATE };
 
-/** The text-to-speech models; Supertonic is the only one that reads a language other than Turkish. */
-export type VoiceModel = "ema" | "mini" | "ahenk" | "supertonic";
+/** The text-to-speech models; Supertonic and Chatterbox read languages other than Turkish. */
+export type VoiceModel = "ema" | "mini" | "ahenk" | "supertonic" | "chatterbox";
+
+export { CHATTERBOX_VOICES, OWN_VOICE, type OwnVoiceSource };
 export type VoiceLang = MtLang;
 
 export interface Voice {
   lang: VoiceLang;
   model: VoiceModel;
-  /** One of Supertonic's voices (M1–M5, F1–F5); the other models have one voice each. */
+  /**
+   * One of Supertonic's voices (M1–M5, F1–F5); Chatterbox's ready-made male or female, or OWN_VOICE (each
+   * speaker's own, only into another language than the file's); the other models have one voice each.
+   */
   style: string;
-  /** Semitones; below 0 is deeper. Not for Supertonic. */
+  /** Semitones; below 0 is deeper. Not for Supertonic and Chatterbox. */
   pitch: number;
   /** The same seed gives the same reading. */
   seed: number;
@@ -36,12 +42,27 @@ export const VOICE_INFO: Record<VoiceModel, { dir: string; name: string; langs: 
   mini: { dir: "antalia-mini", name: "Antalia Mini", langs: ["tr"], note: "Türkçe, küçük model" },
   ahenk: { dir: "ahenk-cep", name: "Ahenk Cep", langs: ["tr"], note: "Türkçe; rakamları, tarihleri ve kısaltmaları en iyi okuyan, biraz yavaş" },
   supertonic: { dir: "supertonic-3", name: "Supertonic 3", langs: ["tr", "en", "de", "fr", "es", "ru"], note: "Türkçe, İngilizce, Almanca, Fransızca, İspanyolca, Rusça; 10 ses (M1–M5, F1–F5)" },
+  chatterbox: {
+    dir: "chatterbox-v2",
+    name: "Chatterbox",
+    langs: ["tr", "en", "de", "fr", "es", "ru"],
+    note: "Başka dile çeviride her konuşmacıyı kendi sesiyle okur (style: own); ayrıca hazır erkek ve kadın ses (male, female). 866 MB; işlemcide gerçek zamanın yaklaşık 2 katı sürer",
+  },
 };
+
+/** Models whose pitch is left alone: Supertonic has voices instead, Chatterbox the speaker's own. */
+export const keepsPitch = (m: VoiceModel) => m === "supertonic" || m === "chatterbox";
+
+/** Who says a line, and where speakers' own voices come from (Chatterbox, OWN_VOICE). */
+export interface SpeakContext {
+  who?: number;
+  source?: OwnVoiceSource | null;
+}
 
 /** The raw model: text to audio at `rate`, `speed` above 1 reading faster. */
 export interface Speaker {
   rate: number;
-  speak(text: string, speed: number, voice: Voice): Promise<Float32Array>;
+  speak(text: string, speed: number, voice: Voice, ctx?: SpeakContext): Promise<Float32Array>;
 }
 
 const turkish = (m: { speak(text: string, speed?: number, seed?: number): Promise<Float32Array> }): Speaker => ({
@@ -87,6 +108,12 @@ async function load(model: VoiceModel): Promise<Speaker> {
   const opts = { executionProviders: ["cpu"], graphOptimizationLevel: "all" as const, logSeverityLevel: 3 as const };
   const session = (n: string) => ort.InferenceSession.create(readBytes(file(n)), opts);
   if (model === "mini") return loadMini(dir);
+  if (model === "chatterbox") {
+    return {
+      rate: CHATTERBOX_RATE,
+      speak: (text, speed, voice, ctx) => speakChatterbox(text, voice.lang, voice.style, voice.seed, speed, ctx?.who, ctx?.source ?? null),
+    };
+  }
   if (model === "supertonic") {
     const names = ["duration_predictor.onnx", "text_encoder.w16.onnx", "vector_estimator.w16.onnx", "vocoder.w16.onnx", "indexer.bin", "styles.bin"];
     const st = await Supertonic.load(ort, readJson<SupertonicManifest>(file("model.json")), names.map((n) => readBytes(file(n))), opts);
@@ -113,7 +140,17 @@ export function speaker(model: VoiceModel): Promise<Speaker> {
   return p;
 }
 
-/** Only Supertonic reads a language other than Turkish; a voice for a language its model does not know is moved to Supertonic. */
+/**
+ * Supertonic and Chatterbox read languages other than Turkish; a voice for a language its model does not know is
+ * moved to Supertonic. A Chatterbox voice is male, female or the speaker's own; Supertonic's M and F voices map to
+ * the first two.
+ */
 export function fitVoice(v: Voice): Voice {
-  return v.lang !== "tr" ? { ...v, model: "supertonic" } : v;
+  if (v.model === "chatterbox") {
+    const ok = v.style === OWN_VOICE || (CHATTERBOX_VOICES as readonly string[]).includes(v.style);
+    return ok ? v : { ...v, style: v.style.startsWith("F") ? "female" : "male" };
+  }
+  const supertonic = (x: Voice): Voice => ({ ...x, model: "supertonic", style: /^[MF][1-5]$/.test(x.style) ? x.style : x.style === "female" ? "F1" : "M3" });
+  if (v.model === "supertonic") return supertonic(v);
+  return v.lang === "tr" ? v : supertonic(v);
 }
