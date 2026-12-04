@@ -2,6 +2,37 @@
 
 Yeni sürümler en üstte.
 
+## v0.7.0 (4 Aralık 2026)
+
+- **Kadraj konuşanı takip ediyor:** Dikey (9:16 gibi dar) kadrajda **Konuşanı takip et** açılınca videodaki yüzler
+  bulunur, kadraj o an konuşan kişiye kayar. Konuşmacılar ayrıldıysa her konuşmacı kendi yüzüne eşlenir; yüzü olan ama
+  hiç konuşmayan biri **Konuşmuyor** diye işaretlenip kadrajın dışında tutulabilir. Yüz bulma modeli (YuNet) 1 MB'tan
+  küçüktür ve işlemcide çalışır.
+- **Yüzlerden uzak altyazı:** **Yüzlerden uzak tut** açıkken altyazı bir yüzün üstüne düşecekse yukarı ya da aşağı
+  kayar. Küçük bir örtüşmede yerinde kalır, kayınca bir önceki altyazının yerinde durur.
+- **Herkes kendi sesiyle:** Başka bir dile çevrilen video Chatterbox ile seslendirilince her konuşmacı kendi sesiyle
+  okunur. Ses, dosyada o kişinin tek başına konuştuğu en temiz yerden alınır. Kendi ses yalnızca başka dile
+  seslendirmede kullanılır; aynı dilde birine söylemediği bir sözü söyletmez. Chatterbox'ta ayrıca hazır erkek ve
+  kadın ses var.
+- **Konuşmacı başına ses:** **Ses** bölümündeki **Kimin** seçicisinden her konuşmacıya ayrı ses verilir; satırlar
+  konuşan değişince bölünür. Sesler projeye konuşmacıyla birlikte kaydedilir.
+- **Şablonlar:** Altyazı stili, kadraj ve sessizlik kesme bir şablona kaydedilip tek tıkla projeye uygulanır.
+  Varsayılan şablon her yeni projede kendiliğinden kullanılır; şablonlar **Ayarlar → Şablonlarım**'dan yönetilir.
+- **Özel kelimeler:** Modelin bilmediği isimler, markalar ve terimler bir listeye yazılır; yazıya döküm bitince
+  yanlış yazılışları düzeltilir. Projeye özel liste **Metin** sekmesinde, her projede geçerli liste **Ayarlar →
+  Sözlüğüm**'dedir.
+- **Türkçe ve İngilizce arayüz:** Arayüz dili tarayıcıdan seçilir, **Ayarlar → Görünüm**'den değiştirilir. Görünüm
+  sayfası da yenilendi: tema uygulamanın küçük önizlemeleriyle seçiliyor.
+- **MCP 0.0.4:** `find_faces` aracı eklendi. `render_captions` konuşanı takip eden kadrajı (`follow_speaker`) ve
+  yüzlerden uzak altyazıyı (`avoid_faces`) yazıyor. `dub` Chatterbox ile her konuşmacıyı kendi sesiyle okuyor ve
+  projedeki konuşmacı seslerini kullanıyor. Özel kelimeler MCP'de de geçerli.
+
+**Düzeltmeler**
+
+- Proje açmak artık son kullanılan görünümü, jump cut'ı ve seslendirme sesini değiştirmiyor; yeni proje kullanıcının
+  kendi seçtiğiyle başlıyor.
+- Konuşmacı atayınca seslendirmedeki ses kaybolmuyor.
+
 ## v0.6.0 (7 Kasım 2026)
 
 - **Metinden kurgu:** Transkriptte kelime seçip **Delete** (ya da **Alt+tıkla**) ile videodan kesilir. **Kurgu**
