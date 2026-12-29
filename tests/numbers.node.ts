@@ -99,6 +99,33 @@ check("saat", "Saat yirmi.", "Saat 20.");
 check("saat", "Saat on iki kırk beşte kalktı.", "Saat 12.45'te kalktı.");
 check("saat", "İki saat sürdü.", "İki saat sürdü.");
 check("saat", "Saat kulesi.", "Saat kulesi.");
+// A number before "saat" is not enough for a duration.
+check("saat", "Nisan yirmi üç saat on dört otuz.", "Nisan 23 saat 14.30.");
+check("saat", "On beş temmuz on altı saat yirmi iki otuz.", "15 Temmuz 16 saat 22.30.");
+check("saat", "Salon beş saat yirmi otuz.", "Salon beş saat 20.30.");
+check("saat", "Yarın bir saat on otuz gibi uğra.", "Yarın bir saat 10.30 gibi uğra.");
+check("saat", "Birkaç saat on dört otuza kadar bekledik.", "Birkaç saat 14.30'a kadar bekledik.");
+// Nor is "dakika" after it.
+check("saat", "Tren her gün saat on otuz dakika şaşmadan kalkar.", "Tren her gün saat 10.30 dakika şaşmadan kalkar.");
+check("saat", "Saat yirmi kırk beş dakika seksen sekiz ve gol geldi.", "Saat 20.45 dakika 88 ve gol geldi.");
+check("saat", "Saat on otuz dakika kaybetmeden başlayalım.", "Saat 10.30 dakika kaybetmeden başlayalım.");
+check("saat", "Ayın on beşi saat on otuz dakika şaşmadan.", "Ayın 15'i saat 10.30 dakika şaşmadan.");
+check("saat", "Nisan bin dokuz yüz yirmi saat on otuz dakika şaşmadan.", "Nisan 1920 saat 10.30 dakika şaşmadan.");
+check("saat", "Peron üç saat on otuz dakika şaşmadan.", "Peron üç saat 10.30 dakika şaşmadan.");
+check("saat", "Yarın bir saat on on beş. Dakika tutuyoruz.", "Yarın bir saat 10.15. Dakika tutuyoruz.");
+check("saat", "Yarın bir saat on otuzda dakika tutuyoruz.", "Yarın bir saat 10.30'da dakika tutuyoruz.");
+check("saat", "Yarın bir saat on otuz dakikası dakikasına başlıyoruz.", "Yarın bir saat 10.30 dakikası dakikasına başlıyoruz.");
+check("saat", "Yarın bir saat on otuz dakikalar geçmiyor.", "Yarın bir saat 10.30 dakikalar geçmiyor.");
+check("saat", "Salon beş saat dokuz dakika on beş.", "Salon beş saat 9 dakika 15.");
+
+// An amount of hours with minutes after it.
+check("süre", "Yol bir saat on on beş dakika sürüyor.", "Yol bir saat 10 15 dakika sürüyor.");
+check("süre", "Yol on iki saat beş on dakika sürüyor.", "Yol 12 saat beş 10 dakika sürüyor.");
+check("süre", "Yol 2,5 saat on on beş dakika sürüyor.", "Yol 2,5 saat 10 15 dakika sürüyor.");
+check("süre", "Bir buçuk saat on on beş dakikalık yol.", "Bir buçuk saat 10 15 dakikalık yol.");
+check("süre", "Birkaç saat on on beş dakikada biter.", "Birkaç saat 10 15 dakikada biter.");
+check("süre", "Bir saat üç buçuk dk sürdü.", "Bir saat üç buçuk dk sürdü.");
+check("süre", "Bugün üç saat on beş dakika konuştuk.", "Bugün üç saat 15 dakika konuştuk.");
 
 // "rule" writes 1-9 in words, whoever wrote them in digits (Whisper does).
 function small(group: string, input: string, expected: string) {

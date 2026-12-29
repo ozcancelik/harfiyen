@@ -147,13 +147,25 @@ function time(words: string[], k: number): { text: string; count: number } | nul
   return { text: h, count: hour.count };
 }
 
+/** What makes "saat" an amount of hours, as already written: "bir", "12", "2,5", "buçuk"; not a year or "15'i". */
+const AMOUNT = new RegExp(`^(?:${Object.keys(UNITS).join("|")}|\\d{1,2}(?:,\\d+)?|buçuk|birkaç)$`);
+/** "dakika", "dakikada", "dakikalık"; not "dakikası dakikasına" or "dakikalar", which can follow a time of day. */
+const MINUTES = /^(?:dk|dakika(?!s|lar))/;
+
 export function digitize(words: string[], min = 10): { text: string; count: number }[] {
   const out: { text: string; count: number }[] = [];
   for (let i = 0; i < words.length; ) {
     // Times and dates are written in digits whatever the threshold.
     if (lower(words[i]) === "saat") {
       const t = time(words, i + 1);
-      if (t) {
+      // "bir saat on on beş dakika" is a duration, not 10.15; "peron üç saat on otuz" has a label before the number.
+      const duration =
+        t &&
+        /\.\d\d$/.test(t.text) &&
+        MINUTES.test(lower(words[i + 1 + t.count] ?? "")) &&
+        AMOUNT.test(lower(out.at(-1)?.text ?? "")) &&
+        !KEEP_AFTER.has(lower(out.at(-2)?.text ?? ""));
+      if (t && !duration) {
         out.push({ text: words[i], count: 1 }, t);
         i += 1 + t.count;
         continue;
